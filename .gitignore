@@ -2,3 +2,8 @@ node_modules/
 *.log
 .env*
 !.env.example
+.next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/

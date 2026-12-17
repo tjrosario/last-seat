@@ -1,4 +1,4 @@
-import { open } from "./db.ts";
+import { open } from "./migrate.ts";
 import { rush } from "./rush.ts";
 import { checkout, hold } from "./seats.ts";
 

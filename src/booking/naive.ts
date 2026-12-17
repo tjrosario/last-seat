@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import type { Db } from "../src/db.ts";
-import type { Booking } from "../src/rush.ts";
-import { reservation, seat } from "../src/schema.ts";
-import { seatMap } from "../src/seats.ts";
+import type { Db } from "./db.ts";
+import type { Booking } from "./rush.ts";
+import { reservation, seat } from "./schema.ts";
+import { seatMap } from "./seats.ts";
 
 /** The usual bug: check that the seats are free, then book them, with nothing in between to stop another buyer. */
 export function naive(): Booking {

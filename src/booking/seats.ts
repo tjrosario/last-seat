@@ -131,3 +131,13 @@ export async function seatMap(db: Db, performanceId: string): Promise<SeatState[
     .where(eq(seat.performanceId, performanceId))
     .orderBy(asc(seat.label));
 }
+
+/** Deletes a performance with its seats, reservations and tickets. Only for demo data. */
+export async function deletePerformance(db: Db, performanceId: string) {
+  await db.transaction(async (tx) => {
+    await tx.delete(ticket).where(eq(ticket.performanceId, performanceId));
+    await tx.delete(seat).where(eq(seat.performanceId, performanceId));
+    await tx.delete(reservation).where(eq(reservation.performanceId, performanceId));
+    await tx.delete(performance).where(eq(performance.id, performanceId));
+  });
+}
