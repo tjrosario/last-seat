@@ -1,0 +1,130 @@
+import { and, asc, count, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import type { Db } from "./db.ts";
+import { performance, reservation, seat, ticket } from "./schema.ts";
+
+export const SEAT_LIMIT = 6;
+
+type Reason = "invalid" | "unknown-seat" | "limit" | "taken" | "expired" | "not-found" | "confirmed";
+type Refusal = { ok: false; reason: Reason };
+export type HoldResult = { ok: true; reservationId: string } | Refusal;
+export type CheckoutResult = { ok: true; seats: string[] } | Refusal;
+export type SeatState = { label: string; state: "free" | "held" | "sold" };
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+// now() is fixed when a transaction starts, so it goes stale while waiting on a lock.
+const clock = sql`clock_timestamp()`;
+const available = or(isNull(seat.reservationId), lte(seat.heldUntil, clock));
+
+/** Thrown inside a transaction so that a refusal also rolls it back. */
+class Refused extends Error {
+  readonly reason: Reason;
+  constructor(reason: Reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+async function attempt<T extends { ok: true }>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T | Refusal> {
+  try {
+    return await db.transaction(work);
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, reason: error.reason };
+    throw error;
+  }
+}
+
+/** Locks rows in label order, so overlapping requests can't deadlock. */
+const lockSeats = (tx: Tx, where: ReturnType<typeof and>, options?: { skipLocked: true }) =>
+  tx.select({ label: seat.label }).from(seat).where(where).orderBy(asc(seat.label)).for("update", options);
+
+async function lockReservation(tx: Tx, id: string) {
+  const [found] = await tx.select().from(reservation).where(eq(reservation.id, id)).for("update");
+  if (!found) throw new Refused("not-found");
+  return found;
+}
+
+export async function createPerformance(db: Db, title: string, labels: string[]) {
+  return db.transaction(async (tx) => {
+    const [created] = await tx.insert(performance).values({ title }).returning({ id: performance.id });
+    await tx.insert(seat).values(labels.map((label) => ({ performanceId: created!.id, label })));
+    return created!.id;
+  });
+}
+
+/** Holds every requested seat, or none of them. */
+export async function hold(db: Db, request: { performanceId: string; buyerId: string; labels: string[]; holdMs: number }): Promise<HoldResult> {
+  const { performanceId, buyerId, holdMs } = request;
+  const labels = [...new Set(request.labels)];
+  if (labels.length === 0) return { ok: false, reason: "invalid" };
+  if (labels.length > SEAT_LIMIT) return { ok: false, reason: "limit" };
+
+  return attempt(db, async (tx) => {
+    // One hold at a time per buyer, so several open tabs can't add up to more than the limit.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${performanceId}:${buyerId}`}, 0))`);
+    const wanted = and(eq(seat.performanceId, performanceId), inArray(seat.label, labels));
+    if ((await tx.$count(seat, wanted)) !== labels.length) throw new Refused("unknown-seat");
+    // Never wait for a seat: a queue here would also block the buyer who is paying for it.
+    if ((await lockSeats(tx, wanted, { skipLocked: true })).length !== labels.length) throw new Refused("taken");
+
+    const [owned] = await tx
+      .select({ seats: count() })
+      .from(seat)
+      .innerJoin(reservation, eq(reservation.id, seat.reservationId))
+      .where(and(eq(seat.performanceId, performanceId), eq(reservation.buyerId, buyerId), or(isNull(seat.heldUntil), gt(seat.heldUntil, clock))));
+    if (owned!.seats + labels.length > SEAT_LIMIT) throw new Refused("limit");
+
+    const [created] = await tx.insert(reservation).values({ performanceId, buyerId, seatCount: labels.length }).returning({ id: reservation.id });
+    const held = await tx
+      .update(seat)
+      .set({ reservationId: created!.id, heldUntil: sql`clock_timestamp() + ${holdMs} * interval '1 millisecond'` })
+      .where(and(wanted, available))
+      .returning({ label: seat.label });
+    if (held.length !== labels.length) throw new Refused("taken");
+    return { ok: true, reservationId: created!.id };
+  });
+}
+
+/** Turns a live hold into tickets. Repeating it returns the same seats. */
+export async function checkout(db: Db, reservationId: string): Promise<CheckoutResult> {
+  return attempt(db, async (tx) => {
+    const found = await lockReservation(tx, reservationId);
+    if (found.status === "released") throw new Refused("expired");
+    const mine = eq(seat.reservationId, reservationId);
+    const locked = await lockSeats(tx, mine);
+    if (found.status === "confirmed") return { ok: true, seats: locked.map((s) => s.label) };
+
+    const sold = await tx
+      .update(seat)
+      .set({ heldUntil: null })
+      .where(and(mine, gt(seat.heldUntil, clock)))
+      .returning({ label: seat.label });
+    if (sold.length !== found.seatCount) throw new Refused("expired");
+    await tx.insert(ticket).values(sold.map((s) => ({ performanceId: found.performanceId, seatLabel: s.label, reservationId })));
+    await tx.update(reservation).set({ status: "confirmed" }).where(eq(reservation.id, reservationId));
+    return { ok: true, seats: sold.map((s) => s.label).sort() };
+  });
+}
+
+/** Gives a hold back early. Sold seats can't be released. */
+export async function release(db: Db, reservationId: string): Promise<{ ok: true } | Refusal> {
+  return attempt(db, async (tx) => {
+    const found = await lockReservation(tx, reservationId);
+    if (found.status === "confirmed") throw new Refused("confirmed");
+    const mine = eq(seat.reservationId, reservationId);
+    await lockSeats(tx, mine);
+    await tx.update(seat).set({ reservationId: null, heldUntil: null }).where(mine);
+    await tx.update(reservation).set({ status: "released" }).where(eq(reservation.id, reservationId));
+    return { ok: true };
+  });
+}
+
+export async function seatMap(db: Db, performanceId: string): Promise<SeatState[]> {
+  return db
+    .select({
+      label: seat.label,
+      state: sql<SeatState["state"]>`case when ${available} then 'free' when ${seat.heldUntil} is null then 'sold' else 'held' end`,
+    })
+    .from(seat)
+    .where(eq(seat.performanceId, performanceId))
+    .orderBy(asc(seat.label));
+}

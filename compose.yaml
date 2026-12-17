@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lastseat
+      POSTGRES_PASSWORD: lastseat
+      POSTGRES_DB: lastseat
+    ports: ["127.0.0.1:54329:5432"]
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U lastseat
+      interval: 1s
+      retries: 30
