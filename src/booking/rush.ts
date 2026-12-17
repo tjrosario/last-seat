@@ -27,6 +27,8 @@ type Options = {
   /** The longest a buyer takes to pay. */
   payMs?: number;
   holdMs?: number;
+  /** Runs against this performance instead of creating one. */
+  performanceId?: string;
   signal?: AbortSignal;
   onStart?: (progress: Progress) => void;
 };
@@ -38,7 +40,7 @@ export const soldTwice = ({ told }: Progress) => [...told].filter(([, owners]) =
 /** Sends a crowd of buyers. Counts what buyers were told, not what the database says. */
 export async function rush(db: Db, booking: Booking, options: Options = {}) {
   const { buyers = 200, seats = 40, abandonRate = 0.2, arriveMs = 0, payMs = 20, holdMs = 400, signal, onStart } = options;
-  const performanceId = await createPerformance(db, "Rush", seatLabels(seats));
+  const performanceId = options.performanceId ?? (await createPerformance(db, "Rush", seatLabels(seats)));
   const progress: Progress = { performanceId, told: new Map(), bought: 0, abandoned: 0, missed: 0, lostRaces: 0 };
   const { told } = progress;
   const started = Date.now();

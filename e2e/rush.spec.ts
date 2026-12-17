@@ -28,6 +28,8 @@ test("a keyboard user keeps their place, and a second press doesn't start anothe
   await expect(page.getByRole("status")).toContainText("Selling");
   await page.keyboard.press("Enter");
   await expect(button).toBeFocused();
+  // Gives a second request time to show up before counting.
+  await page.waitForTimeout(500);
   expect(started).toBe(1);
 });
 
@@ -35,6 +37,13 @@ test("a rush that fails says so and can be tried again", async ({ page }) => {
   await page.route("**/api/rush*", (route) => route.fulfill({ status: 500 }));
   await page.getByRole("button", { name: "Send 200 buyers" }).click();
   await expect(page.getByRole("status")).toContainText("stopped early");
+  await expect(page.getByRole("button", { name: "Send 200 buyers" })).toBeEnabled();
+});
+
+test("a visitor turned away while it's busy is told so and can try again", async ({ page }) => {
+  await page.route("**/api/rush*", (route) => route.fulfill({ status: 429 }));
+  await page.getByRole("button", { name: "Send 200 buyers" }).click();
+  await expect(page.getByRole("status")).toContainText("busy with other visitors");
   await expect(page.getByRole("button", { name: "Send 200 buyers" })).toBeEnabled();
 });
 

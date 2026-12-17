@@ -35,6 +35,6 @@ The rush counts what buyers were told, so it catches a double sale even if the d
 - Not all 200 buyers reach the database at the same moment. The connection pool allows 40 at once in the tests and 20 on the page.
 - When two buyers want the same free seats at the same instant, both can be refused and have to pick again.
 - The stress test runs on one machine against local Postgres, not over the internet or on free hosting.
-- Anyone can start a rush, with no limit on how many run at once. That has to change before it goes online.
+- Three rushes can run at once, and a fourth visitor is asked to try again. One visitor can still start rushes back to back.
 - No payments yet. A real payment can finish after a hold runs out, which needs its own handling.
 - Nothing is fair about who wins a seat yet. There is no waiting room or waitlist.

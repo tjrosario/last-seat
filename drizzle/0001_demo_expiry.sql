@@ -1,0 +1,1 @@
+ALTER TABLE "performance" ADD COLUMN "expires_at" timestamp with time zone;

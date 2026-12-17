@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { seatLabels } from "@/booking/labels.ts";
+import { DEMO_SEATS, seatLabels } from "@/booking/labels.ts";
 import { SeatMap } from "@/components/seat-map";
 import { Button } from "@/components/ui/button";
-import { readRush } from "@/lib/read-rush";
+import { Busy, readRush } from "@/lib/read-rush";
 import type { BookingMode, Snapshot } from "@/lib/snapshot";
 
 const EMPTY: Snapshot = {
-  seats: seatLabels(40).map((label) => ({ label, state: "free", owners: 0 })),
+  seats: seatLabels(DEMO_SEATS).map((label) => ({ label, state: "free", owners: 0 })),
   bought: 0,
   abandoned: 0,
   missed: 0,
@@ -28,7 +28,7 @@ function verdict(mode: BookingMode, { seats, ms }: Snapshot) {
 export function RushPanel() {
   const [mode, setMode] = useState<BookingMode>("safe");
   const [view, setView] = useState(EMPTY);
-  const [status, setStatus] = useState<"idle" | "running" | "done" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "running" | "done" | "failed" | "busy">("idle");
   const current = useRef<AbortController>(null);
   useEffect(() => () => current.current?.abort(), []);
 
@@ -43,8 +43,8 @@ export function RushPanel() {
       let last = EMPTY;
       for await (const line of readRush(next, run.signal)) setView((last = line));
       if (!run.signal.aborted) setStatus(last.done ? "done" : "failed");
-    } catch {
-      if (!run.signal.aborted) setStatus("failed");
+    } catch (error) {
+      if (!run.signal.aborted) setStatus(error instanceof Busy ? "busy" : "failed");
     }
   };
 
@@ -73,6 +73,7 @@ export function RushPanel() {
           {running && (mode === "safe" ? "Selling with Last Seat…" : "Selling with check, then book…")}
           {status === "done" && verdict(mode, view)}
           {status === "failed" && "The rush stopped early. Please try again."}
+          {status === "busy" && "The box office is busy with other visitors. Try again in a moment."}
         </p>
         <dl className="border-t-2 border-ink">
           {counts.map(([name, value]) => (

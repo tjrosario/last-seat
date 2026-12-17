@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { connect } from "@/booking/db.ts";
-import { runDemo } from "@/booking/demo.ts";
+import { openDemo, runDemo } from "@/booking/demo.ts";
 import { naive } from "@/booking/naive.ts";
 import { checkout, hold } from "@/booking/seats.ts";
 import { bookingMode } from "@/lib/snapshot";
@@ -19,6 +19,10 @@ export async function POST(request: Request) {
   const mode = bookingMode.safeParse(new URL(request.url).searchParams.get("mode"));
   if (!mode.success) return Response.json({ error: "mode must be safe or broken" }, { status: 400 });
 
+  const db = database();
+  const performanceId = await openDemo(db);
+  if (!performanceId) return Response.json({ error: "too many rushes are running" }, { status: 429, headers: { "Retry-After": "5" } });
+
   const leave = new AbortController();
   const signal = AbortSignal.any([request.signal, leave.signal, AbortSignal.timeout(LIMIT_MS)]);
   const encoder = new TextEncoder();
@@ -26,7 +30,8 @@ export async function POST(request: Request) {
   const writer = writable.getWriter();
   writer.closed.catch(() => leave.abort());
 
-  const work = runDemo(database(), mode.data === "safe" ? { hold, checkout } : naive(), {
+  const work = runDemo(db, mode.data === "safe" ? { hold, checkout } : naive(), {
+    performanceId,
     signal,
     onFrame: (frame) => void writer.write(encoder.encode(`${JSON.stringify(frame)}\n`)).catch(() => leave.abort()),
   }).then(

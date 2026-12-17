@@ -6,6 +6,8 @@ const at = (name: string) => timestamp(name, { withTimezone: true });
 export const performance = pgTable("performance", {
   id: uuid().primaryKey().defaultRandom(),
   title: text().notNull(),
+  /** Set on demo performances only. Past this time, the next rush deletes it. */
+  expiresAt: at("expires_at"),
 });
 
 export const reservationStatus = pgEnum("reservation_status", ["held", "confirmed", "released"]);
