@@ -6,16 +6,17 @@ import { open } from "../src/booking/migrate.ts";
 import { performance } from "../src/booking/schema.ts";
 import { checkout, claimDemo, createPerformance, deletePerformance, hold } from "../src/booking/seats.ts";
 import { seatLabels } from "../src/booking/labels.ts";
-import { eq, gt, sql } from "drizzle-orm";
+import { eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Snapshot } from "../src/lib/snapshot.ts";
 
 let db: Db;
 let close: () => Promise<void>;
 let before: number;
 
-const performances = () => db.$count(performance);
-// Expired ones are left out: the next claim deletes them, so they take no place.
-const demos = () => db.$count(performance, gt(performance.expiresAt, sql`clock_timestamp()`));
+// Expired demos are left out of both counts: the next claim deletes them.
+const live = gt(performance.expiresAt, sql`clock_timestamp()`);
+const performances = () => db.$count(performance, or(isNull(performance.expiresAt), live));
+const demos = () => db.$count(performance, live);
 const TTL = { ttlMs: 500 };
 const expire = () => sleep(700);
 
