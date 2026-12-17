@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
 import { performance, reservation, seat, ticket } from "./schema.ts";
 
@@ -46,11 +46,26 @@ async function lockReservation(tx: Tx, id: string) {
   return found;
 }
 
-export async function createPerformance(db: Db, title: string, labels: string[]) {
+async function insertPerformance(tx: Tx, title: string, labels: string[], expiresAt?: SQL) {
+  const [created] = await tx.insert(performance).values({ title, expiresAt }).returning({ id: performance.id });
+  await tx.insert(seat).values(labels.map((label) => ({ performanceId: created!.id, label })));
+  return created!.id;
+}
+
+export const createPerformance = (db: Db, title: string, labels: string[]) => db.transaction((tx) => insertPerformance(tx, title, labels));
+
+/** Creates a demo performance unless `limit` are already running. Also deletes any whose time ran out. */
+export async function claimDemo(db: Db, labels: string[], { limit, ttlMs }: { limit: number; ttlMs: number }) {
   return db.transaction(async (tx) => {
-    const [created] = await tx.insert(performance).values({ title }).returning({ id: performance.id });
-    await tx.insert(seat).values(labels.map((label) => ({ performanceId: created!.id, label })));
-    return created!.id;
+    // One claim at a time, so two visitors can't both take the last place.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('demo-claim', 0))`);
+    // A delete stuck behind a frozen rush fails this request, not every claim queued behind it.
+    await tx.execute(sql`set local lock_timeout = '2s'`);
+    const stale = await tx.select({ id: performance.id }).from(performance).where(lte(performance.expiresAt, clock));
+    await removePerformances(tx, stale.map((row) => row.id));
+    const [found] = await tx.select({ running: count() }).from(performance).where(isNotNull(performance.expiresAt));
+    if (found!.running >= limit) return null;
+    return insertPerformance(tx, "Rush", labels, sql`${clock} + ${ttlMs} * interval '1 millisecond'`);
   });
 }
 
@@ -133,11 +148,12 @@ export async function seatMap(db: Db, performanceId: string): Promise<SeatState[
 }
 
 /** Deletes a performance with its seats, reservations and tickets. Only for demo data. */
-export async function deletePerformance(db: Db, performanceId: string) {
-  await db.transaction(async (tx) => {
-    await tx.delete(ticket).where(eq(ticket.performanceId, performanceId));
-    await tx.delete(seat).where(eq(seat.performanceId, performanceId));
-    await tx.delete(reservation).where(eq(reservation.performanceId, performanceId));
-    await tx.delete(performance).where(eq(performance.id, performanceId));
-  });
+async function removePerformances(tx: Tx, ids: string[]) {
+  if (ids.length === 0) return;
+  await tx.delete(ticket).where(inArray(ticket.performanceId, ids));
+  await tx.delete(seat).where(inArray(seat.performanceId, ids));
+  await tx.delete(reservation).where(inArray(reservation.performanceId, ids));
+  await tx.delete(performance).where(inArray(performance.id, ids));
 }
+
+export const deletePerformance = (db: Db, performanceId: string) => db.transaction((tx) => removePerformances(tx, [performanceId]));
