@@ -3,7 +3,7 @@ import { rush } from "./rush.ts";
 import { checkout, hold } from "./seats.ts";
 
 const rounds = Number(process.argv[2] ?? 1);
-if (!Number.isInteger(rounds) || rounds < 1) throw new Error("Usage: node src/cli.ts [rounds]");
+if (!Number.isInteger(rounds) || rounds < 1) throw new Error("Usage: bun run rush [rounds]");
 const { db, close } = await open();
 let failed = false;
 for (let round = 1; round <= rounds; round++) {

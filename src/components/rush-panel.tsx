@@ -33,6 +33,7 @@ export function RushPanel() {
   useEffect(() => () => current.current?.abort(), []);
 
   const send = async (next: BookingMode) => {
+    if (status === "running") return;
     current.current?.abort();
     const run = (current.current = new AbortController());
     setMode(next);
@@ -50,7 +51,7 @@ export function RushPanel() {
   const running = status === "running";
   const counts = [
     ["Got seats", view.bought],
-    ["Beaten to a seat", view.lostRaces],
+    ["Times beaten to a seat", view.lostRaces],
     ["Left without paying", view.abandoned],
     ["Went home empty-handed", view.missed],
   ] as const;
@@ -60,10 +61,10 @@ export function RushPanel() {
       <SeatMap seats={view.seats} />
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
-          <Button size="lg" disabled={running} onClick={() => send("safe")}>
+          <Button size="lg" aria-disabled={running} onClick={() => send("safe")}>
             Send 200 buyers
           </Button>
-          <Button size="lg" variant="outline" disabled={running} onClick={() => send("broken")}>
+          <Button size="lg" variant="outline" aria-disabled={running} onClick={() => send("broken")}>
             Try it with the usual bug
           </Button>
         </div>

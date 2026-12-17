@@ -4,7 +4,7 @@ Ticketing for school plays and community theaters, built so that no seat is ever
 
 The page sends 200 simulated buyers after 40 seats and shows the live seat map. A second button runs the same rush against the usual "check, then book" code, so you can watch seats get sold more than once.
 
-![A seat map where 13 of 40 seats were sold more than once](docs/usual-bug.png)
+![A seat map with several seats marked as sold more than once](docs/usual-bug.png)
 
 It runs locally for now. There is no hosted version yet.
 
@@ -18,7 +18,7 @@ bun run db:up
 bun run dev
 ```
 
-`bun run rush 10` runs ten full-speed rushes in the terminal. `bun run test` covers the booking code, and `bun run build && bun run test:e2e` covers the page.
+`bun run rush 10` runs ten full-speed rushes in the terminal. `bun run test` covers the booking code. For the page, run `bunx playwright install chromium` once, then `bun run build && bun run test:e2e`.
 
 The rush counts what buyers were told, so it catches a double sale even if the database looks fine.
 
