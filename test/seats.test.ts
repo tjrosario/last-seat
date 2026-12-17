@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type Db, open } from "../src/db.ts";
-import { rush, seatLabels } from "../src/rush.ts";
-import { reservation, ticket } from "../src/schema.ts";
-import { checkout, createPerformance, hold, lockBuyer, release, seatMap } from "../src/seats.ts";
-import { naive } from "./naive.ts";
+import type { Db } from "../src/booking/db.ts";
+import { open } from "../src/booking/migrate.ts";
+import { seatLabels } from "../src/booking/labels.ts";
+import { rush } from "../src/booking/rush.ts";
+import { reservation, ticket } from "../src/booking/schema.ts";
+import { checkout, createPerformance, hold, lockBuyer, release, seatMap } from "../src/booking/seats.ts";
+import { naive } from "../src/booking/naive.ts";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -43,6 +45,16 @@ describe("rush", () => {
     const result = await rush(db, naive());
     expect(result.soldTwice.length).toBeGreaterThan(0);
   });
+});
+
+test("a rush stops when its visitor leaves", async () => {
+  const leave = new AbortController();
+  const running = rush(db, { hold, checkout }, { arriveMs: 5_000, signal: leave.signal });
+  await sleep(200);
+  leave.abort();
+  const result = await running;
+  expect(result.sold).toBeLessThan(40);
+  expect(result.ms).toBeLessThan(3_000);
 });
 
 describe("hold", () => {

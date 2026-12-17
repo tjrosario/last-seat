@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* One ink on colored copy paper, like a school play flyer. Red appears only when a seat is sold twice. */
+@theme {
+  --color-paper: #f7cf4d;
+  --color-sheet: #fbe08a;
+  --color-ink: #211a10;
+  --color-alarm: #b3122a;
+  /* The names shadcn/ui components use. */
+  --color-background: var(--color-sheet);
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-ink);
+  --color-primary-foreground: var(--color-paper);
+  --color-accent: var(--color-paper);
+  --color-accent-foreground: var(--color-ink);
+  --color-input: var(--color-ink);
+  --color-border: var(--color-ink);
+  --color-ring: var(--color-ink);
+  --color-destructive: var(--color-alarm);
+  --font-poster: var(--font-alfa);
+  --font-sans: var(--font-public);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.seat-held {
+  background: repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent 2px 6px);
+}

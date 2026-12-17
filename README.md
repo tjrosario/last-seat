@@ -2,7 +2,11 @@
 
 Ticketing for school plays and community theaters, built so that no seat is ever sold twice.
 
-This is Phase 0: the booking logic and a stress test, with no website yet. It proves the hard part before anything is built around it.
+The page sends 200 simulated buyers after 40 seats and shows the live seat map. A second button runs the same rush against the usual "check, then book" code, so you can watch seats get sold more than once.
+
+![A seat map with several seats marked as sold more than once](docs/usual-bug.png)
+
+It runs locally for now. There is no hosted version yet.
 
 ## Run it
 
@@ -11,11 +15,12 @@ Needs Node 24 or later, [Bun](https://bun.sh) and Docker.
 ```sh
 bun install
 bun run db:up
-bun run rush 10
-bun run test
+bun run dev
 ```
 
-`rush` sends 200 simulated buyers after 40 seats at once, for the given number of rounds. Some walk away without paying. It counts what buyers were told, so it catches a double sale even if the database looks fine.
+`bun run rush 10` runs ten full-speed rushes in the terminal. `bun run test` covers the booking code. For the page, run `bunx playwright install chromium` once, then `bun run build && bun run test:e2e`.
+
+The rush counts what buyers were told, so it catches a double sale even if the database looks fine.
 
 ## How it works
 
@@ -27,8 +32,9 @@ bun run test
 
 ## Known limits
 
-- Up to 40 of the 200 buyers' requests reach the database at the same moment, which is the size of the connection pool.
+- Not all 200 buyers reach the database at the same moment. The connection pool allows 40 at once in the tests and 20 on the page.
 - When two buyers want the same free seats at the same instant, both can be refused and have to pick again.
 - The stress test runs on one machine against local Postgres, not over the internet or on free hosting.
+- Anyone can start a rush, with no limit on how many run at once. That has to change before it goes online.
 - No payments yet. A real payment can finish after a hold runs out, which needs its own handling.
 - Nothing is fair about who wins a seat yet. There is no waiting room or waitlist.
