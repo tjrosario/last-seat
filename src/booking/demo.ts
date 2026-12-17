@@ -45,7 +45,7 @@ export async function runDemo(db: Db, booking: Booking, { performanceId, signal,
     stop.abort();
     // Buyers still at work would add rows behind the cleanup.
     await running.catch(() => {});
-    // Logged, not thrown, so it can't hide the error that stopped the rush. The next rush clears what's left.
+    // Logged, not thrown, so it can't hide the error that stopped the rush. What's left is cleared once it expires.
     await deletePerformance(db, performanceId).catch((error) => console.error("rush cleanup failed", error));
   }
 }

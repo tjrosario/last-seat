@@ -59,6 +59,8 @@ export async function claimDemo(db: Db, labels: string[], { limit, ttlMs }: { li
   return db.transaction(async (tx) => {
     // One claim at a time, so two visitors can't both take the last place.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('demo-claim', 0))`);
+    // A delete stuck behind a frozen rush fails this request, not every claim queued behind it.
+    await tx.execute(sql`set local lock_timeout = '2s'`);
     const stale = await tx.select({ id: performance.id }).from(performance).where(lte(performance.expiresAt, clock));
     await removePerformances(tx, stale.map((row) => row.id));
     const [found] = await tx.select({ running: count() }).from(performance).where(isNotNull(performance.expiresAt));
