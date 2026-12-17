@@ -20,13 +20,15 @@ bun run test
 ## How it works
 
 - A hold takes every requested seat or none, and runs out on its own. No cleanup job is needed to free a seat.
-- Seats are locked in one order, so overlapping requests can't deadlock.
-- A request never waits for a seat someone else is taking. It is refused, and the buyer picks again. Waiting would put the paying buyer in the same queue as the crowd.
+- A request never waits for a seat someone else is taking. It is refused, and the buyer picks again. That prevents deadlocks, and keeps the crowd from blocking the buyer who is paying.
+- Each buyer can have up to 6 seats per performance, counting held and bought seats across all their tabs.
 - Paying twice for the same hold returns the same tickets.
 - A unique constraint on tickets refuses a second sale even if the code above it is wrong.
 
 ## Known limits
 
+- Up to 40 of the 200 buyers' requests reach the database at the same moment, which is the size of the connection pool.
+- When two buyers want the same free seats at the same instant, both can be refused and have to pick again.
 - The stress test runs on one machine against local Postgres, not over the internet or on free hosting.
 - No payments yet. A real payment can finish after a hold runs out, which needs its own handling.
 - Nothing is fair about who wins a seat yet. There is no waiting room or waitlist.

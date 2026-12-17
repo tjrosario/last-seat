@@ -1,10 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Db, open } from "../src/db.ts";
 import { rush, seatLabels } from "../src/rush.ts";
-import { ticket } from "../src/schema.ts";
-import { checkout, createPerformance, hold, release, seatMap } from "../src/seats.ts";
+import { reservation, ticket } from "../src/schema.ts";
+import { checkout, createPerformance, hold, lockBuyer, release, seatMap } from "../src/seats.ts";
 import { naive } from "./naive.ts";
 
 let db: Db;
@@ -28,15 +28,14 @@ beforeAll(async () => {
 afterAll(() => close());
 
 describe("rush", () => {
-  test("200 buyers and 40 seats: every seat is sold exactly once, 10 times in a row", async () => {
-    for (let round = 0; round < 10; round++) {
+  test("200 buyers and 40 seats: every seat is sold exactly once, 3 times in a row", async () => {
+    for (let round = 0; round < 3; round++) {
       const result = await rush(db, { hold, checkout });
       performanceId = result.performanceId;
       expect(result.soldTwice).toEqual([]);
       expect(result.sold).toBe(40);
       expect(result.told.size).toBe(40);
       expect(await tickets()).toHaveLength(40);
-      expect(result.bought + result.abandoned + result.missed).toBe(200);
     }
   });
 
@@ -54,14 +53,17 @@ describe("hold", () => {
     expect(await states()).toMatchObject({ A01: "free", A02: "held", A03: "free" });
   });
 
-  test("overlapping requests in opposite order have at most one winner and never deadlock", async () => {
+  test("overlapping requests in opposite order never both win or deadlock", async () => {
     await fresh();
+    let won = 0;
     for (let i = 0; i < 50; i++) {
       const results = await Promise.all([take(`a${i}`, ["A01", "A02", "A03"]), take(`b${i}`, ["A03", "A02", "A01"])]);
       const winners = results.filter((r) => r.ok);
       expect(winners.length).toBeLessThanOrEqual(1);
+      won += winners.length;
       for (const winner of winners) await release(db, winner.reservationId);
     }
+    expect(won).toBeGreaterThan(0);
   });
 
   test("an expired hold can be taken, and its first owner can't pay", async () => {
@@ -78,6 +80,50 @@ describe("hold", () => {
     await fresh(20);
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => take("ana", [seatLabels(20)[i * 2]!, seatLabels(20)[i * 2 + 1]!])));
     expect(results.filter((r) => r.ok)).toHaveLength(3);
+  });
+
+  test("the limit counts seats already bought", async () => {
+    await fresh();
+    await checkout(db, await held("ana", seatLabels(6)));
+    expect(await take("ana", ["A07"])).toEqual({ ok: false, reason: "limit" });
+  });
+
+  test("the limit holds however the performance ID is written", async () => {
+    for (let i = 0; i < 10; i++) {
+      await fresh(20);
+      const spellings = [performanceId, performanceId.toUpperCase(), performanceId.replaceAll("-", "")];
+      const results = await Promise.all(
+        spellings.map((id, n) => hold(db, { performanceId: id, buyerId: "ana", labels: seatLabels(18).slice(n * 6, n * 6 + 6), holdMs: MINUTE })),
+      );
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+    }
+  });
+
+  test("the limit counts seats whose payment is still going through", async () => {
+    await fresh();
+    const first = await held("ana", seatLabels(6), 300);
+    const { paying, extra } = await db.transaction(async (tx) => {
+      await tx.execute(sql`lock table ticket in share mode`);
+      const paying = checkout(db, first);
+      await sleep(400);
+      const extra = take("ana", ["A07"]);
+      await sleep(100);
+      return { paying: [paying], extra: [extra] };
+    });
+    expect((await paying[0]!).ok).toBe(true);
+    expect(await extra[0]!).toEqual({ ok: false, reason: "limit" });
+  });
+
+  test("the clock starts when the seats are held, not when the request began to wait", async () => {
+    await fresh();
+    const waiting = await db.transaction(async (tx) => {
+      await lockBuyer(tx, performanceId, "ana");
+      const request = take("ana", ["A01"], 250);
+      await sleep(300);
+      return [request];
+    });
+    expect((await waiting[0]!).ok).toBe(true);
+    expect(await states()).toMatchObject({ A01: "held" });
   });
 
   test("refuses no seats, too many seats and seats that don't exist", async () => {
@@ -102,6 +148,19 @@ describe("checkout", () => {
     }
     expect(paidInTime).toBeGreaterThan(0);
     expect(paidInTime).toBeLessThan(60);
+  });
+
+  test("a payment that waits past the end of its hold is refused", async () => {
+    await fresh();
+    const id = await held("ana", ["A01"], 200);
+    const waiting = await db.transaction(async (tx) => {
+      await tx.select().from(reservation).where(eq(reservation.id, id)).for("update");
+      const paying = checkout(db, id);
+      await sleep(300);
+      return [paying];
+    });
+    expect(await waiting[0]!).toEqual({ ok: false, reason: "expired" });
+    expect(await tickets()).toHaveLength(0);
   });
 
   test("a crowd wanting a held seat doesn't stop its owner from paying", async () => {

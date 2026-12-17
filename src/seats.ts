@@ -33,9 +33,12 @@ async function attempt<T extends { ok: true }>(db: Db, work: (tx: Tx) => Promise
   }
 }
 
-/** Locks rows in label order, so overlapping requests can't deadlock. */
 const lockSeats = (tx: Tx, where: ReturnType<typeof and>, options?: { skipLocked: true }) =>
   tx.select({ label: seat.label }).from(seat).where(where).orderBy(asc(seat.label)).for("update", options);
+
+/** One change at a time per buyer, so several tabs can't add up to more than the limit. */
+export const lockBuyer = (tx: Tx, performanceId: string, buyerId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${performanceId}::uuid::text || ':' || ${buyerId}::text, 0))`);
 
 async function lockReservation(tx: Tx, id: string) {
   const [found] = await tx.select().from(reservation).where(eq(reservation.id, id)).for("update");
@@ -59,12 +62,11 @@ export async function hold(db: Db, request: { performanceId: string; buyerId: st
   if (labels.length > SEAT_LIMIT) return { ok: false, reason: "limit" };
 
   return attempt(db, async (tx) => {
-    // One hold at a time per buyer, so several open tabs can't add up to more than the limit.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${performanceId}:${buyerId}`}, 0))`);
+    await lockBuyer(tx, performanceId, buyerId);
     const wanted = and(eq(seat.performanceId, performanceId), inArray(seat.label, labels));
     if ((await tx.$count(seat, wanted)) !== labels.length) throw new Refused("unknown-seat");
     // Never wait for a seat: a queue here would also block the buyer who is paying for it.
-    if ((await lockSeats(tx, wanted, { skipLocked: true })).length !== labels.length) throw new Refused("taken");
+    if ((await lockSeats(tx, and(wanted, available), { skipLocked: true })).length !== labels.length) throw new Refused("taken");
 
     const [owned] = await tx
       .select({ seats: count() })
@@ -89,6 +91,7 @@ export async function checkout(db: Db, reservationId: string): Promise<CheckoutR
   return attempt(db, async (tx) => {
     const found = await lockReservation(tx, reservationId);
     if (found.status === "released") throw new Refused("expired");
+    await lockBuyer(tx, found.performanceId, found.buyerId);
     const mine = eq(seat.reservationId, reservationId);
     const locked = await lockSeats(tx, mine);
     if (found.status === "confirmed") return { ok: true, seats: locked.map((s) => s.label) };
