@@ -4,6 +4,8 @@ Ticketing for school plays and community theaters, built so that no seat is ever
 
 The page sends 200 simulated buyers after 40 seats and shows the live seat map. A second button runs the same rush against the usual "check, then book" code, so you can watch seats get sold more than once.
 
+Try it at **https://last-seat-chi.vercel.app**.
+
 ![A seat map with several seats marked as sold more than once](docs/usual-bug.png)
 
 ## Run it
