@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { getShow } from "@/booking/shows.ts";
 import { Button } from "@/components/ui/button";
-import { database, databaseReady } from "@/lib/database";
+import { scheduledDatabase } from "@/lib/schedule";
 import { formatDay, formatTime } from "@/lib/when";
 
 /** Null when there is no such show, or no database to look in. */
-const findShow = async (slug: string) => (databaseReady() ? getShow(database(), slug) : null);
+const findShow = cache(async (slug: string) => {
+  const db = await scheduledDatabase();
+  return db ? getShow(db, slug) : null;
+});
 
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {
   const found = await findShow((await params).slug);

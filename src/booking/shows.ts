@@ -38,7 +38,7 @@ const WEEKEND = [
   { day: 1, hour: 19 },
 ];
 
-/** The Friday on or after an instant, as a venue calendar date. */
+/** The next Friday after an instant's venue date, never the same day, so a top-up never lands on a weekend already underway. */
 function fridayAfter(instant: Date) {
   const { year, month, day, weekday } = venueDate(instant);
   const ahead = (5 - ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday) + 7) % 7 || 7;
@@ -69,7 +69,8 @@ export async function ensureSchedule(db: Db, now = new Date()) {
       friday.setUTCDate(friday.getUTCDate() + week * 7);
       const times = WEEKEND.map(({ day, hour }) => atVenue(friday.getUTCFullYear(), friday.getUTCMonth() + 1, friday.getUTCDate() + day, hour));
       for (const created of await schedulePerformances(db, { title, showId: id }, times, seatLabels(DEMO_SEATS))) {
-        await presell(db, created, 0.25 + Math.random() * 0.4);
+        // A failed presell leaves the performance with more seats free; the page still renders.
+        await presell(db, created, 0.25 + Math.random() * 0.4).catch((error: unknown) => console.error("presell failed", error));
       }
     }
   }

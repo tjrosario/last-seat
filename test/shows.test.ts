@@ -29,6 +29,9 @@ test("venue times follow daylight saving", () => {
   expect(atVenue(2031, 7, 11, 19).toISOString()).toBe("2031-07-11T23:00:00.000Z");
   expect(formatDay(atVenue(2031, 7, 11, 19))).toBe("Fri, Jul 11");
   expect(formatTime(atVenue(2031, 7, 11, 14))).toBe("2:00 PM");
+  // The mornings the clocks change.
+  expect(atVenue(2031, 3, 9, 3).toISOString()).toBe("2031-03-09T07:00:00.000Z");
+  expect(atVenue(2031, 11, 2, 3).toISOString()).toBe("2031-11-02T08:00:00.000Z");
 });
 
 test("the schedule keeps every seeded show three performances ahead, on a Friday and Saturday, without duplicates", async () => {
@@ -55,6 +58,20 @@ test("new performances start partly sold, never oversold", async () => {
       expect(sold!.tickets).toBe(40 - p.seatsLeft);
     }
   }
+});
+
+test("once a performance has passed, the show drops it and books the following weekend", async () => {
+  const [first] = (await getShow(db, SEEDED_SHOWS[0].slug, FUTURE))!.performances;
+  const later = new Date(first!.startsAt.getTime() + 60_000);
+  await ensureSchedule(db, later);
+  const found = (await getShow(db, SEEDED_SHOWS[0].slug, later))!.performances;
+  expect(found).toHaveLength(5);
+  expect(found.every((p) => p.startsAt > later)).toBe(true);
+  // The last one is the Saturday evening eight days on, at 7 PM venue time even across a clock change.
+  const last = found.at(-1)!.startsAt;
+  expect(formatDay(last).slice(0, 3)).toBe("Sat");
+  expect(formatTime(last)).toBe("7:00 PM");
+  expect(Math.round((last.getTime() - first!.startsAt.getTime()) / 86_400_000)).toBe(8);
 });
 
 test("an unknown show is null", async () => {

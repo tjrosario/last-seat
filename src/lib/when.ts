@@ -3,13 +3,19 @@ export const VENUE_TIME_ZONE = "America/New_York";
 
 /** The instant a wall-clock time happens at the venue, daylight saving included. */
 export function atVenue(year: number, month: number, day: number, hour: number, minute = 0) {
-  const guess = new Date(Date.UTC(year, month - 1, day, hour, minute));
-  const offset = new Intl.DateTimeFormat("en-US", { timeZone: VENUE_TIME_ZONE, timeZoneName: "longOffset" })
-    .formatToParts(guess)
-    .find((part) => part.type === "timeZoneName")!.value; // "GMT-05:00" or "GMT-04:00"
-  const [, sign, hours, minutes] = /GMT([+-])(\d{2}):(\d{2})/.exec(offset)!;
-  const shift = (sign === "-" ? 1 : -1) * (Number(hours) * 60 + Number(minutes));
-  return new Date(guess.getTime() + shift * 60_000);
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  // The offset is read at a first guess, then again at the result, in case daylight saving changed between the two.
+  const first = new Date(wall - offsetMinutes(new Date(wall)) * 60_000);
+  return new Date(wall - offsetMinutes(first) * 60_000);
+}
+
+/** The venue's offset from UTC at an instant, in minutes: -300 in winter, -240 in summer. */
+function offsetMinutes(instant: Date) {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: VENUE_TIME_ZONE, timeZoneName: "longOffset" })
+    .formatToParts(instant)
+    .find((part) => part.type === "timeZoneName")!.value;
+  const [, sign, hours, minutes] = /GMT([+-])(\d{2}):(\d{2})/.exec(name)!;
+  return (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
 }
 
 /** The venue's calendar date for an instant, as numbers. */
