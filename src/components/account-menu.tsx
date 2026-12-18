@@ -4,7 +4,8 @@ import type { Viewer } from "@/lib/viewer";
 
 const LABELS = { parent: "a parent", staff: "theater staff" } as const;
 
-function TryAs({ role, children, variant = "outline" }: { role: keyof typeof LABELS; children: React.ReactNode; variant?: "outline" | "ghost" }) {
+/** A one-click guest sign-in button for a role. */
+export function TryAs({ role, children, variant = "outline" }: { role: keyof typeof LABELS; children: React.ReactNode; variant?: "default" | "outline" | "ghost" }) {
   return (
     <form action={tryAs}>
       <input type="hidden" name="role" value={role} />

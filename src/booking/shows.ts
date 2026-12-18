@@ -38,6 +38,14 @@ const WEEKEND = [
   { day: 1, hour: 19 },
 ];
 
+/** School shows go dark on these dates (month-day), so a weekend touching one is skipped. */
+const DARK_DATES = new Set(["12-24", "12-25", "12-26", "12-31", "01-01"]);
+const dark = (times: Date[]) =>
+  times.some((time) => {
+    const { month, day } = venueDate(time);
+    return DARK_DATES.has(`${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  });
+
 /** The next Friday after an instant's venue date, never the same day, so a top-up never lands on a weekend already underway. */
 function fridayAfter(instant: Date) {
   const { year, month, day, weekday } = venueDate(instant);
@@ -68,6 +76,7 @@ export async function ensureSchedule(db: Db, now = new Date()) {
       const friday = fridayAfter(now);
       friday.setUTCDate(friday.getUTCDate() + week * 7);
       const times = WEEKEND.map(({ day, hour }) => atVenue(friday.getUTCFullYear(), friday.getUTCMonth() + 1, friday.getUTCDate() + day, hour));
+      if (dark(times)) continue;
       for (const created of await schedulePerformances(db, { title, showId: id }, times, seatLabels(DEMO_SEATS))) {
         // A failed presell leaves the performance with more seats free; the page still renders.
         await presell(db, created, 0.25 + Math.random() * 0.4).catch((error: unknown) => console.error("presell failed", error));

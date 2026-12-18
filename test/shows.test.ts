@@ -74,6 +74,15 @@ test("once a performance has passed, the show drops it and books the following w
   expect(Math.round((last.getTime() - first!.startsAt.getTime()) / 86_400_000)).toBe(8);
 });
 
+test("the schedule skips holiday weekends", async () => {
+  // Dec 26, 2031 is a Friday and Jan 1, 2032 a Thursday, so the first weekend after Christmas Eve is skipped.
+  const christmasEve = new Date("2031-12-24T12:00:00Z");
+  await ensureSchedule(db, christmasEve);
+  const found = (await getShow(db, SEEDED_SHOWS[0].slug, christmasEve))!.performances;
+  expect(found.length).toBeGreaterThanOrEqual(3);
+  expect(formatDay(found[0]!.startsAt)).toBe("Fri, Jan 2");
+});
+
 test("an unknown show is null", async () => {
   expect(await getShow(db, "no-such-show")).toBeNull();
 });
