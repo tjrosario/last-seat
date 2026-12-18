@@ -1,26 +1,19 @@
-import { AccountMenu } from "@/components/account-menu";
+import Link from "next/link";
 import { RushPanel } from "@/components/rush-panel";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { authReady } from "@/lib/auth";
-import { getViewer } from "@/lib/viewer";
+import { Button } from "@/components/ui/button";
 
-export default async function Home() {
-  const viewer = await getViewer();
+export default function Home() {
   return (
-    <main className="mx-auto max-w-5xl px-5 py-6 sm:py-8">
-      <div className="mb-10 flex items-center justify-between">
-        <p className="font-semibold tracking-tight">Last Seat</p>
-        <div className="flex items-center gap-2">
-          {authReady() && <AccountMenu viewer={viewer} />}
-          <ThemeToggle />
-        </div>
-      </div>
-      <header className="max-w-3xl">
+    <main className="mx-auto max-w-5xl px-5 pb-10">
+      <header className="mt-4 max-w-3xl">
         <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">200 parents want 40 seats.</h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
           Tickets for the school play just went on sale. Send in the crowd and watch who gets a seat. The buyers are simulated, but the bookings are real and race
           each other in a live database.
         </p>
+        <Button asChild variant="outline" className="mt-6">
+          <Link href="/shows">See what&apos;s on</Link>
+        </Button>
       </header>
       <RushPanel />
       <section className="mt-14 max-w-2xl">

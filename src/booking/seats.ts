@@ -13,7 +13,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // now() is fixed when a transaction starts, so it goes stale while waiting on a lock.
 const clock = sql`clock_timestamp()`;
-const available = or(isNull(seat.reservationId), lte(seat.heldUntil, clock));
+export const available = or(isNull(seat.reservationId), lte(seat.heldUntil, clock));
 
 /** Thrown inside a transaction so that a refusal also rolls it back. */
 class Refused extends Error {
@@ -46,13 +46,28 @@ async function lockReservation(tx: Tx, id: string) {
   return found;
 }
 
-async function insertPerformance(tx: Tx, title: string, labels: string[], expiresAt?: SQL) {
-  const [created] = await tx.insert(performance).values({ title, expiresAt }).returning({ id: performance.id });
-  await tx.insert(seat).values(labels.map((label) => ({ performanceId: created!.id, label })));
-  return created!.id;
+type NewPerformance = { title: string; expiresAt?: SQL; showId?: string; startsAt?: Date };
+
+/** Creates the performance and its seats. Returns null when that show already has a performance at that time. */
+async function insertPerformance(tx: Tx, values: NewPerformance, labels: string[]) {
+  const [created] = await tx.insert(performance).values(values).onConflictDoNothing().returning({ id: performance.id });
+  if (!created) return null;
+  await tx.insert(seat).values(labels.map((label) => ({ performanceId: created.id, label })));
+  return created.id;
 }
 
-export const createPerformance = (db: Db, title: string, labels: string[]) => db.transaction((tx) => insertPerformance(tx, title, labels));
+export const createPerformance = async (db: Db, title: string, labels: string[]) => (await db.transaction((tx) => insertPerformance(tx, { title }, labels)))!;
+
+/** Adds a show's performances in one transaction, skipping start times it already has. Returns the ids it created. */
+export const schedulePerformances = (db: Db, values: Required<Pick<NewPerformance, "title" | "showId">>, times: Date[], labels: string[]) =>
+  db.transaction(async (tx) => {
+    const created: string[] = [];
+    for (const startsAt of times) {
+      const id = await insertPerformance(tx, { ...values, startsAt }, labels);
+      if (id) created.push(id);
+    }
+    return created;
+  });
 
 /** Creates a demo performance unless `limit` are already running. Also deletes any whose time ran out. */
 export async function claimDemo(db: Db, labels: string[], { limit, ttlMs }: { limit: number; ttlMs: number }) {
@@ -65,7 +80,7 @@ export async function claimDemo(db: Db, labels: string[], { limit, ttlMs }: { li
     await removePerformances(tx, stale.map((row) => row.id));
     const [found] = await tx.select({ running: count() }).from(performance).where(isNotNull(performance.expiresAt));
     if (found!.running >= limit) return null;
-    return insertPerformance(tx, "Rush", labels, sql`${clock} + ${ttlMs} * interval '1 millisecond'`);
+    return insertPerformance(tx, { title: "Rush", expiresAt: sql`${clock} + ${ttlMs} * interval '1 millisecond'` }, labels);
   });
 }
 

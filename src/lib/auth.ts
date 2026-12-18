@@ -4,7 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { anonymous } from "better-auth/plugins";
 import * as schema from "@/auth/schema.ts";
 import { ROLES } from "@/auth/guests.ts";
-import { database } from "@/lib/database";
+import { database, databaseReady } from "@/lib/database";
 
 // Off Vercel (local dev, tests, CI) a fixed secret is fine. On Vercel a missing one fails loudly.
 const LOCAL_SECRET = "last-seat-local-only-secret-not-for-production";
@@ -23,7 +23,7 @@ function create() {
 }
 
 /** False on a Vercel deploy without a database or secret, like a preview, where the site runs signed out. */
-export const authReady = () => !process.env.VERCEL || Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
+export const authReady = () => databaseReady() && (!process.env.VERCEL || Boolean(process.env.BETTER_AUTH_SECRET));
 
 // Created on first use, so builds never connect.
 const shared = globalThis as { lastSeatAuth?: ReturnType<typeof create> };
