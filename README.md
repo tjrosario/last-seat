@@ -6,7 +6,7 @@ The page sends 200 simulated buyers after 40 seats and shows the live seat map. 
 
 Try it at **https://last-seat-chi.vercel.app**.
 
-![A seat map with several seats marked as sold more than once](docs/usual-bug.png)
+![A rush against the usual "check, then book" code, ending with many seats sold more than once](docs/rush.gif)
 
 ## Run it
 
@@ -33,6 +33,32 @@ It is set up for free plans on Vercel (Hobby) and Neon (Free), neither of which 
 Preview deployments have no database, so they skip migrations and the rush fails on them.
 
 `vercel.json` also lets the rush route see when a visitor leaves, so their rush stops instead of running to its time limit.
+
+## Architecture
+
+One Next.js app on Vercel, talking to one Postgres database on Neon. There is no queue, cache or separate backend: Postgres row locks do the hard part.
+
+```mermaid
+flowchart LR
+  page["Browser<br/>seat map (React)"] -- "POST /api/rush" --> route["Rush route<br/>Vercel function"]
+  route -- "one JSON line per frame" --> page
+  route --> claim["claimDemo<br/>limit 3 at once,<br/>clear expired demos"]
+  route --> demo["runDemo<br/>200 simulated buyers,<br/>map every 120 ms,<br/>delete when done"]
+  demo --> safe["hold / checkout<br/>row locks, SKIP LOCKED"]
+  demo -. "usual bug" .-> naive["check, then book"]
+  claim & safe & naive --> db[("Postgres on Neon<br/>performance, seat,<br/>reservation, ticket")]
+```
+
+- **Booking** lives in `src/booking/`: the schema, `hold`, `checkout` and `release` in `seats.ts`, the crowd in `rush.ts`, the paced demo in `demo.ts`, and the deliberately broken version in `naive.ts`.
+- **The page** is `src/app/page.tsx` plus `src/components/`. It reads the stream with `src/lib/read-rush.ts` and redraws the map on each frame.
+- **Each rush cleans up after itself**, even when it fails part way or the visitor leaves. A rush the host kills outright is deleted by the next one, once its 90 seconds are up.
+
+Why it's built this way is written up in [docs/decisions](docs/decisions):
+
+1. [Row locks that skip, never wait](docs/decisions/0001-row-locks-skip-never-wait.md)
+2. [One row per seat, holds that expire by timestamp](docs/decisions/0002-one-row-per-seat.md)
+3. [Limit rushes in Postgres, not in a separate store](docs/decisions/0003-limit-rushes-in-postgres.md)
+4. [Test what buyers were told, and break the code to prove it](docs/decisions/0004-test-what-buyers-were-told.md)
 
 ## How it works
 
