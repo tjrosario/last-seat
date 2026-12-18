@@ -9,7 +9,7 @@ type Refusal = { ok: false; reason: Reason };
 export type HoldResult = { ok: true; reservationId: string } | Refusal;
 export type CheckoutResult = { ok: true; seats: string[] } | Refusal;
 export type SeatState = { label: string; state: "free" | "held" | "sold" };
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // now() is fixed when a transaction starts, so it goes stale while waiting on a lock.
 const clock = sql`clock_timestamp()`;
@@ -49,7 +49,8 @@ async function lockReservation(tx: Tx, id: string) {
 type NewPerformance = { title: string; expiresAt?: SQL; showId?: string; startsAt?: Date };
 
 /** Creates the performance and its seats. Returns null when that show already has a performance at that time. */
-async function insertPerformance(tx: Tx, values: NewPerformance, labels: string[]) {
+/** Inserts a performance with its seats inside the caller's transaction. Null when one already starts at that time. */
+export async function insertPerformance(tx: Tx, values: NewPerformance, labels: string[]) {
   const [created] = await tx.insert(performance).values(values).onConflictDoNothing().returning({ id: performance.id });
   if (!created) return null;
   await tx.insert(seat).values(labels.map((label) => ({ performanceId: created.id, label })));

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { atVenue, venueDate } from "../lib/when.ts";
 import type { Db } from "./db.ts";
 import { DEMO_SEATS, seatLabels } from "./labels.ts";
@@ -85,22 +85,30 @@ export async function ensureSchedule(db: Db, now = new Date()) {
   }
 }
 
-const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
+/** Seeded shows are public; a guest's own shows are only visible to that guest. */
+export const visibleTo = (viewerId?: string) => or(isNull(show.createdBy), viewerId ? eq(show.createdBy, viewerId) : undefined);
 
-/** Every show with performances still to come, soonest first. */
-export async function listShows(db: Db, now = new Date()) {
+/** When "upcoming" starts, and who is looking. */
+export type Lookup = { now?: Date; viewerId?: string };
+
+/** Seats free right now, counted over joined seat rows. */
+export const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
+
+/** Every show the viewer can see with performances still to come, soonest first. */
+export async function listShows(db: Db, { now = new Date(), viewerId }: Lookup = {}) {
   return db
     .select({ slug: show.slug, title: show.title, company: show.company, venue: show.venue, next: sql<Date>`min(${performance.startsAt})`.mapWith((v) => new Date(v)), performances: sql<number>`count(distinct ${performance.id})`.mapWith(Number), seatsLeft })
     .from(show)
     .innerJoin(performance, and(eq(performance.showId, show.id), gt(performance.startsAt, now)))
     .innerJoin(seat, eq(seat.performanceId, performance.id))
+    .where(visibleTo(viewerId))
     .groupBy(show.id)
     .orderBy(sql`min(${performance.startsAt})`);
 }
 
-/** A show and its upcoming performances, with seats left in each. Null when there's no such show. */
-export async function getShow(db: Db, slug: string, now = new Date()) {
-  const [found] = await db.select().from(show).where(eq(show.slug, slug));
+/** A show and its upcoming performances, with seats left in each. Null when there's no such show or the viewer can't see it. */
+export async function getShow(db: Db, slug: string, { now = new Date(), viewerId }: Lookup = {}) {
+  const [found] = await db.select().from(show).where(and(eq(show.slug, slug), visibleTo(viewerId)));
   if (!found) return null;
   const performances = await db
     .select({ id: performance.id, startsAt: performance.startsAt, seats: count(), seatsLeft })

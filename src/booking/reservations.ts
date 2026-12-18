@@ -2,19 +2,20 @@ import { and, asc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
 import { uuidOrNull } from "./ids.ts";
 import { performance, reservation, seat, show, ticket } from "./schema.ts";
+import { type Lookup, visibleTo } from "./shows.ts";
 
 /** How long picked seats stay yours while you pay. */
 export const HOLD_MINUTES = 5;
 
 const showColumns = { slug: show.slug, title: show.title, company: show.company, venue: show.venue };
 
-/** A show's performance that hasn't started yet, with its show. Null for anything else, including demo rushes. */
-export async function getPerformance(db: Db, id: string, now = new Date()) {
+/** A show's performance that hasn't started yet, with its show. Null for anything else, including demo rushes and shows the viewer can't see. */
+export async function getPerformance(db: Db, id: string, { now = new Date(), viewerId }: Lookup = {}) {
   const [found] = await db
     .select({ id: performance.id, startsAt: performance.startsAt, show: showColumns })
     .from(performance)
     .innerJoin(show, eq(show.id, performance.showId))
-    .where(and(eq(performance.id, id), gt(performance.startsAt, now)));
+    .where(and(eq(performance.id, id), gt(performance.startsAt, now), visibleTo(viewerId)));
   return found ? { ...found, startsAt: found.startsAt! } : null;
 }
 

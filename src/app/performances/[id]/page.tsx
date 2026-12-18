@@ -17,7 +17,7 @@ import { formatDay, formatTime } from "@/lib/when";
 const findPerformance = cache(async (raw: string) => {
   const id = uuidOrNull(raw);
   const db = await scheduledDatabase();
-  return id && db ? getPerformance(db, id) : null;
+  return id && db ? getPerformance(db, id, { viewerId: (await getViewer())?.id }) : null;
 });
 
 export async function generateMetadata({ params }: PageProps<"/performances/[id]">): Promise<Metadata> {

@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listShows } from "@/booking/shows.ts";
 import { scheduledDatabase } from "@/lib/schedule";
+import { getViewer } from "@/lib/viewer";
 import { formatDay, formatTime } from "@/lib/when";
 
 export const metadata: Metadata = { title: "Shows | Last Seat" };
 
 export default async function Shows() {
   const db = await scheduledDatabase();
-  const shows = db ? await listShows(db) : [];
+  const shows = db ? await listShows(db, { viewerId: (await getViewer())?.id }) : [];
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16">
       <h1 className="mt-4 text-4xl font-bold tracking-tight">What&apos;s on</h1>

@@ -47,10 +47,10 @@ test("the schedule keeps every seeded show three performances ahead, on a Friday
 });
 
 test("new performances start partly sold, never oversold", async () => {
-  const shows = await listShows(db, FUTURE);
+  const shows = await listShows(db, { now: FUTURE });
   expect(shows.map((s) => s.slug).toSorted()).toEqual(SEEDED_SHOWS.map((s) => s.slug).toSorted());
   for (const { slug } of shows) {
-    const found = await getShow(db, slug, FUTURE);
+    const found = await getShow(db, slug, { now: FUTURE });
     for (const p of found!.performances) {
       expect(p.seats).toBe(40);
       expect(p.seatsLeft).toBeLessThan(40);
@@ -61,10 +61,10 @@ test("new performances start partly sold, never oversold", async () => {
 });
 
 test("once a performance has passed, the show drops it and books the following weekend", async () => {
-  const [first] = (await getShow(db, SEEDED_SHOWS[0].slug, FUTURE))!.performances;
+  const [first] = (await getShow(db, SEEDED_SHOWS[0].slug, { now: FUTURE }))!.performances;
   const later = new Date(first!.startsAt.getTime() + 60_000);
   await ensureSchedule(db, later);
-  const found = (await getShow(db, SEEDED_SHOWS[0].slug, later))!.performances;
+  const found = (await getShow(db, SEEDED_SHOWS[0].slug, { now: later }))!.performances;
   expect(found).toHaveLength(5);
   expect(found.every((p) => p.startsAt > later)).toBe(true);
   // The last one is the Saturday evening eight days on, at 7 PM venue time even across a clock change.
@@ -80,7 +80,7 @@ test("the schedule skips holiday weekends", async () => {
   // An earlier schedule first, so the show isn't brand new and opens straight away rather than weeks out.
   await ensureSchedule(db, FUTURE);
   await ensureSchedule(db, christmasEve);
-  const found = (await getShow(db, SEEDED_SHOWS[0].slug, christmasEve))!.performances;
+  const found = (await getShow(db, SEEDED_SHOWS[0].slug, { now: christmasEve }))!.performances;
   expect(found.length).toBeGreaterThanOrEqual(3);
   expect(formatDay(found[0]!.startsAt)).toBe("Fri, Jan 2");
 });
