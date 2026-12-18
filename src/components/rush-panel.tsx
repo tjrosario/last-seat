@@ -57,7 +57,7 @@ export function RushPanel() {
   ] as const;
 
   return (
-    <section aria-label="Ticket rush" className="mt-10 grid gap-8 border-2 border-ink bg-sheet p-5 sm:p-8 lg:grid-cols-[1.7fr_1fr]">
+    <section aria-label="Ticket rush" className="mt-10 grid gap-8 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:grid-cols-[1.7fr_1fr]">
       <SeatMap seats={view.seats} />
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
@@ -75,10 +75,10 @@ export function RushPanel() {
           {status === "failed" && "The rush stopped early. Please try again."}
           {status === "busy" && "The box office is busy with other visitors. Try again in a moment."}
         </p>
-        <dl className="border-t-2 border-ink">
+        <dl className="border-t border-border">
           {counts.map(([name, value]) => (
-            <div key={name} className="flex items-baseline justify-between border-b border-ink/40 py-2">
-              <dt>{name}</dt>
+            <div key={name} className="flex items-baseline justify-between border-b border-border py-2">
+              <dt className="text-muted-foreground">{name}</dt>
               <dd className="text-xl font-bold tabular-nums">{value}</dd>
             </div>
           ))}

@@ -1,31 +1,115 @@
 @import "tailwindcss";
 
-/* One ink on colored copy paper, like a school play flyer. Red appears only when a seat is sold twice. */
-@theme {
-  --color-paper: #f7cf4d;
-  --color-sheet: #fbe08a;
-  --color-ink: #211a10;
-  --color-alarm: #b3122a;
-  /* The names shadcn/ui components use. */
-  --color-background: var(--color-sheet);
-  --color-foreground: var(--color-ink);
-  --color-primary: var(--color-ink);
-  --color-primary-foreground: var(--color-paper);
-  --color-accent: var(--color-paper);
-  --color-accent-foreground: var(--color-ink);
-  --color-input: var(--color-ink);
-  --color-border: var(--color-ink);
-  --color-ring: var(--color-ink);
-  --color-destructive: var(--color-alarm);
-  --font-poster: var(--font-alfa);
-  --font-sans: var(--font-public);
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Neutral grays with one indigo accent. Each seat state has its own color, the same in both themes. */
+:root {
+  --background: oklch(0.985 0.002 270);
+  --foreground: oklch(0.21 0.01 270);
+  --card: oklch(1 0 0);
+  --muted-foreground: oklch(0.5 0.015 270);
+  --border: oklch(0.91 0.005 270);
+  --primary: oklch(0.51 0.23 277);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.96 0.006 270);
+  --floor: oklch(0.95 0.006 270);
+  --seat-free: oklch(0.86 0.01 270);
+  --seat-held: oklch(0.8 0.16 75);
+  --seat-sold: oklch(0.55 0.2 277);
+  --seat-twice: oklch(0.6 0.22 20);
+}
+
+.dark {
+  --background: oklch(0.15 0.008 270);
+  --foreground: oklch(0.96 0.004 270);
+  --card: oklch(0.19 0.01 270);
+  --muted-foreground: oklch(0.7 0.015 270);
+  --border: oklch(0.29 0.012 270);
+  --primary: oklch(0.62 0.19 277);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.25 0.012 270);
+  --floor: oklch(0.13 0.008 270);
+  --seat-free: oklch(0.38 0.015 270);
+  --seat-held: oklch(0.78 0.15 75);
+  --seat-sold: oklch(0.62 0.19 277);
+  --seat-twice: oklch(0.64 0.22 20);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--seat-twice);
+  --color-floor: var(--floor);
+  --font-sans: var(--font-geist);
 }
 
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--background);
+  color: var(--foreground);
 }
 
-.seat-held {
-  background: repeating-linear-gradient(135deg, var(--color-ink) 0 2px, transparent 2px 6px);
+/* A theater chair lit from above: a curved back, a cushion and two armrests, all shaded from one --seat color. */
+.chair {
+  --lit: color-mix(in oklch, var(--seat), white 28%);
+  --shade: color-mix(in oklch, var(--seat), black 30%);
+  --deep: color-mix(in oklch, var(--seat), black 50%);
+  position: relative;
+  aspect-ratio: 1;
+}
+.chair-back {
+  position: absolute;
+  inset: 0 12% 30% 12%;
+  display: grid;
+  place-items: center;
+  border-radius: 45% 45% 12% 12% / 38% 38% 12% 12%;
+  background: linear-gradient(to bottom, var(--lit), var(--seat) 45%, var(--shade));
+  box-shadow:
+    inset 0 2px 1px color-mix(in oklch, white 45%, transparent),
+    inset 0 -3px 4px color-mix(in oklch, black 25%, transparent);
+}
+.chair-cushion {
+  position: absolute;
+  inset: 62% 8% 6% 8%;
+  border-radius: 18% / 40%;
+  background: linear-gradient(to bottom, var(--lit), var(--shade));
+  box-shadow: 0 4px 6px -2px color-mix(in oklch, black 45%, transparent);
+}
+.chair-arm {
+  position: absolute;
+  top: 48%;
+  bottom: 4%;
+  width: 11%;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--deep), var(--shade), var(--deep));
+}
+.chair-arm:first-of-type {
+  left: 0;
+}
+.chair-arm:last-of-type {
+  right: 0;
+}
+.chair[data-look="held"] .chair-back {
+  background:
+    repeating-linear-gradient(135deg, color-mix(in oklch, black 22%, transparent) 0 3px, transparent 3px 8px),
+    linear-gradient(to bottom, var(--lit), var(--seat) 45%, var(--shade));
+}
+
+/* Tilts the seating back from the viewer, so far rows sit higher and smaller, like a raked house. */
+.house {
+  perspective: 900px;
+  perspective-origin: 50% 0%;
+}
+.house-floor {
+  transform: rotateX(28deg);
+  transform-origin: 50% 100%;
 }
