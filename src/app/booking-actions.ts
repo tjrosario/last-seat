@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getPerformance, getReservation, HOLD_MINUTES } from "@/booking/reservations.ts";
+import { getPerformance, HOLD_MINUTES, ownedReservation } from "@/booking/reservations.ts";
 import { checkout, hold, release, SEAT_LIMIT } from "@/booking/seats.ts";
 import { database } from "@/lib/database";
 import { getViewer } from "@/lib/viewer";
@@ -31,12 +31,11 @@ export async function holdSeats(performanceId: string, labels: string[]): Promis
   redirect(`/checkout/${held.reservationId}`);
 }
 
-/** The viewer's own reservation from a form, or a 404-style redirect home when it isn't theirs. */
+/** The viewer's own reservation from a form. Anything else goes to My tickets. */
 async function ownReservation(formData: FormData) {
-  const id = z.uuid().safeParse(formData.get("reservationId"));
   const viewer = await getViewer();
-  const found = id.success && viewer ? await getReservation(database(), id.data) : null;
-  if (!found || found.buyerId !== viewer!.id) redirect("/tickets");
+  const found = viewer ? await ownedReservation(database(), String(formData.get("reservationId")), viewer.id) : null;
+  if (!found) redirect("/tickets");
   return found;
 }
 
@@ -52,5 +51,6 @@ export async function pay(formData: FormData) {
 export async function giveBack(formData: FormData) {
   const found = await ownReservation(formData);
   await release(database(), found.id);
+  revalidatePath("/", "layout");
   redirect(`/performances/${found.performanceId}`);
 }

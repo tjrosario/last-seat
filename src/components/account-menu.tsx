@@ -1,5 +1,6 @@
 import { signOut, tryAs } from "@/app/actions";
 import { Button } from "@/components/ui/button";
+import { authReady } from "@/lib/auth";
 import type { Viewer } from "@/lib/viewer";
 
 const LABELS = { parent: "a parent", staff: "theater staff" } as const;
@@ -39,6 +40,20 @@ export function AccountMenu({ viewer }: { viewer: Viewer | null }) {
           Sign out
         </Button>
       </form>
+    </div>
+  );
+}
+
+/** Why to sign in, with a guest parent button wherever sign-in is set up. */
+export function SignInPrompt({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <p className="font-semibold">{children}</p>
+      {authReady() ? (
+        <TryAs role="parent" variant="default">
+          Try it as a parent
+        </TryAs>
+      ) : null}
     </div>
   );
 }

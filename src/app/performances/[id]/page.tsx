@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getPerformance, liveHold } from "@/booking/reservations.ts";
 import { SEAT_LIMIT, seatMap } from "@/booking/seats.ts";
-import { TryAs } from "@/components/account-menu";
+import { SignInPrompt } from "@/components/account-menu";
 import { SeatMap, PICKING_LEGEND } from "@/components/seat-map";
 import { SeatPicker } from "@/components/seat-picker";
+import { FreshOnReturn } from "@/components/fresh-on-return";
 import { Button } from "@/components/ui/button";
-import { uuidOrNull } from "@/lib/ids";
+import { uuidOrNull } from "@/booking/ids.ts";
 import { scheduledDatabase } from "@/lib/schedule";
 import { getViewer } from "@/lib/viewer";
 import { formatDay, formatTime } from "@/lib/when";
@@ -34,6 +35,7 @@ export default async function PerformancePage({ params }: PageProps<"/performanc
 
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16">
+      <FreshOnReturn render={crypto.randomUUID()} />
       <Link href={`/shows/${found.show.slug}`} className="text-sm text-muted-foreground hover:text-foreground">
         ← {found.show.title}
       </Link>
@@ -57,12 +59,9 @@ export default async function PerformancePage({ params }: PageProps<"/performanc
         ) : (
           <div className="flex flex-col gap-8">
             <SeatMap seats={seats} legend={PICKING_LEGEND} />
-            <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-semibold">Sign in as a guest parent to pick seats. It takes one click and needs no email.</p>
-              <TryAs role="parent" variant="default">
-                Try it as a parent
-              </TryAs>
-            </div>
+            <SignInPrompt className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+              Sign in as a guest parent to pick seats. It takes one click and needs no email.
+            </SignInPrompt>
           </div>
         )}
       </section>

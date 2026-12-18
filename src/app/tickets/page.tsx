@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { myTickets } from "@/booking/reservations.ts";
-import { TryAs } from "@/components/account-menu";
+import { SignInPrompt } from "@/components/account-menu";
 import { Button } from "@/components/ui/button";
 import { database, databaseReady } from "@/lib/database";
 import { getViewer } from "@/lib/viewer";
@@ -18,12 +18,7 @@ export default async function TicketsPage({ searchParams }: PageProps<"/tickets"
     <main className="mx-auto max-w-3xl px-5 pb-16">
       <h1 className="mt-4 text-4xl font-bold tracking-tight">My tickets</h1>
       {!viewer ? (
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <p className="text-muted-foreground">Sign in as a guest parent to book seats and see them here.</p>
-          <TryAs role="parent" variant="default">
-            Try it as a parent
-          </TryAs>
-        </div>
+        <SignInPrompt className="mt-6 flex flex-wrap items-center gap-4">Sign in as a guest parent to book seats and see them here.</SignInPrompt>
       ) : tickets.length === 0 ? (
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <p className="text-muted-foreground">No tickets yet.</p>

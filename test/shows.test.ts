@@ -77,6 +77,8 @@ test("once a performance has passed, the show drops it and books the following w
 test("the schedule skips holiday weekends", async () => {
   // Dec 26, 2031 is a Friday and Jan 1, 2032 a Thursday, so the first weekend after Christmas Eve is skipped.
   const christmasEve = new Date("2031-12-24T12:00:00Z");
+  // An earlier schedule first, so the show isn't brand new and opens straight away rather than weeks out.
+  await ensureSchedule(db, FUTURE);
   await ensureSchedule(db, christmasEve);
   const found = (await getShow(db, SEEDED_SHOWS[0].slug, christmasEve))!.performances;
   expect(found.length).toBeGreaterThanOrEqual(3);

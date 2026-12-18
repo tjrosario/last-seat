@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
+import { uuidOrNull } from "./ids.ts";
 import { performance, reservation, seat, show, ticket } from "./schema.ts";
 
 /** How long picked seats stay yours while you pay. */
@@ -43,6 +44,13 @@ export async function getReservation(db: Db, id: string) {
   const msLeft = Math.min(...seats.map((s) => s.msLeft));
   const live = found.status === "held" && seats.length === found.seatCount && msLeft > 0;
   return { ...found, startsAt: found.startsAt!, seats: seats.map((s) => s.label), live, msLeft: live ? msLeft : 0 };
+}
+
+/** A reservation only when the id is a UUID and the buyer owns it. Anyone else's looks the same as one that doesn't exist. */
+export async function ownedReservation(db: Db, rawId: string, buyerId: string) {
+  const id = uuidOrNull(rawId);
+  const found = id ? await getReservation(db, id) : null;
+  return found?.buyerId === buyerId ? found : null;
 }
 
 /** The buyer's hold on a performance that is still live, if there is one. */
