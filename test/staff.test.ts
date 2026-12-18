@@ -72,8 +72,11 @@ test("a guest can't go past the show and performance limits, even with requests 
   const first = tries.find((t) => t.ok);
   if (!first?.ok) throw new Error("no show was created");
   const slug = first.slug;
-  for (let i = 0; i < STAFF_LIMITS.performancesPerShow; i++) expect((await addPerformance(db, owner, slug, atVenue(2033, 5, 1 + i, 19))).ok).toBe(true);
-  expect(await addPerformance(db, owner, slug, atVenue(2033, 6, 1, 19))).toEqual({ ok: false, reason: "limit" });
+  const adds = await Promise.all(
+    Array.from({ length: STAFF_LIMITS.performancesPerShow + 8 }, (_, i) => addPerformance(db, owner, slug, atVenue(2033, 5, 1 + i, 19))),
+  );
+  expect(adds.filter((a) => a.ok)).toHaveLength(STAFF_LIMITS.performancesPerShow);
+  expect(adds.filter((a) => !a.ok).every((a) => !a.ok && a.reason === "limit")).toBe(true);
 });
 
 test("the dashboard counts sold, held and free seats per performance", async () => {
@@ -96,5 +99,9 @@ test("the date input is read as venue time, and impossible dates are refused", (
   expect(fromVenueInput("2033-01-07T19:00")?.toISOString()).toBe("2033-01-08T00:00:00.000Z");
   expect(fromVenueInput("2033-07-08T19:00")?.toISOString()).toBe("2033-07-08T23:00:00.000Z");
   expect(fromVenueInput("2033-02-30T19:00")).toBeNull();
+  expect(fromVenueInput("2033-01-07T10:75")).toBeNull();
+  // 2:30 AM doesn't happen on the morning the clocks spring forward.
+  expect(fromVenueInput("2033-03-13T02:30")).toBeNull();
+  expect(fromVenueInput("2033-11-06T01:30")).not.toBeNull();
   expect(fromVenueInput("tomorrow")).toBeNull();
 });

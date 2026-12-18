@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { formatPrice } from "@/booking/price.ts";
+import { DEMO_SEATS } from "@/booking/labels.ts";
 import { staffShows, STAFF_LIMITS } from "@/booking/staff.ts";
 import { TryAs } from "@/components/account-menu";
 import { AddPerformanceForm, CreateShowForm } from "@/components/staff-forms";
@@ -32,6 +33,7 @@ export default async function StaffPage() {
   }
 
   const shows = await staffShows(database(), viewer.id);
+  const now = new Date();
   return (
     <main className="mx-auto max-w-4xl px-5 pb-16">
       <h1 className="mt-4 text-4xl font-bold tracking-tight">Dashboard</h1>
@@ -44,7 +46,7 @@ export default async function StaffPage() {
           New show
         </h2>
         <p className="mt-1 mb-5 text-sm text-muted-foreground">
-          Up to {STAFF_LIMITS.shows} shows, each with up to {STAFF_LIMITS.performancesPerShow} performances of 40 seats.
+          Up to {STAFF_LIMITS.shows} shows, each with up to {STAFF_LIMITS.performancesPerShow} performances of {DEMO_SEATS} seats.
         </p>
         {shows.length < STAFF_LIMITS.shows ? <CreateShowForm /> : <p className="font-semibold">That&apos;s the most shows one guest can create.</p>}
       </section>
@@ -100,9 +102,15 @@ export default async function StaffPage() {
                       {s.performances.map((p) => (
                         <tr key={p.id} className="border-b border-border last:border-0">
                           <th scope="row" className="py-2 text-left font-normal">
-                            <Link href={`/performances/${p.id}`} className="hover:text-primary">
-                              {formatDay(p.startsAt)} at {formatTime(p.startsAt)}
-                            </Link>
+                            {p.startsAt > now ? (
+                              <Link href={`/performances/${p.id}`} className="hover:text-primary">
+                                {formatDay(p.startsAt)} at {formatTime(p.startsAt)}
+                              </Link>
+                            ) : (
+                              <span className="text-muted-foreground">
+                                {formatDay(p.startsAt)} at {formatTime(p.startsAt)} (over)
+                              </span>
+                            )}
                           </th>
                           <td className="py-2 pl-4 text-right">{p.sold}</td>
                           <td className="py-2 pl-4 text-right">{p.held}</td>

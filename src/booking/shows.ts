@@ -91,7 +91,8 @@ export const visibleTo = (viewerId?: string) => or(isNull(show.createdBy), viewe
 /** When "upcoming" starts, and who is looking. */
 export type Lookup = { now?: Date; viewerId?: string };
 
-const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
+/** Seats free right now, counted over joined seat rows. */
+export const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
 
 /** Every show the viewer can see with performances still to come, soonest first. */
 export async function listShows(db: Db, { now = new Date(), viewerId }: Lookup = {}) {

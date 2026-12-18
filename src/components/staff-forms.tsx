@@ -28,12 +28,20 @@ export function CreateShowForm() {
       ).map(([name, label, example]) => (
         <label key={name} className="text-sm font-medium">
           {label}
-          <input name={name} required maxLength={80} placeholder={example} className={field} />
+          <input name={name} required maxLength={80} placeholder={example} defaultValue={state?.values[name]} className={field} />
         </label>
       ))}
       <label className="text-sm font-medium sm:col-span-2">
         Description
-        <textarea name="blurb" required maxLength={400} rows={3} placeholder="What the show is about, in a sentence or two." className={field} />
+        <textarea
+          name="blurb"
+          required
+          maxLength={400}
+          rows={3}
+          placeholder="What the show is about, in a sentence or two."
+          defaultValue={state?.values.blurb}
+          className={field}
+        />
       </label>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <Button type="submit" disabled={pending}>
@@ -53,7 +61,14 @@ export function AddPerformanceForm({ slug, title }: { slug: string; title: strin
       <input type="hidden" name="slug" value={slug} />
       <label className="text-sm font-medium">
         New performance <span className="font-normal text-muted-foreground">(Eastern time)</span>
-        <input type="datetime-local" name="startsAt" required aria-label={`New performance of ${title}`} className={field} />
+        <input
+          type="datetime-local"
+          name="startsAt"
+          required
+          aria-label={`New performance of ${title}`}
+          defaultValue={state?.values.startsAt}
+          className={field}
+        />
       </label>
       <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Adding…" : "Add performance"}

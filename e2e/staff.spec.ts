@@ -23,6 +23,7 @@ test("staff create a show, schedule it, and see a parent's booking in their sale
   await page.getByLabel("New performance of The Music Man").fill(`${nextYear}-03-12T19:00`);
   await page.getByRole("button", { name: "Add performance" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "There's already a performance at that time." })).toBeVisible();
+  await expect(page.getByLabel("New performance of The Music Man")).toHaveValue(`${nextYear}-03-12T19:00`);
 
   // Nobody else can see a guest's show.
   await page.getByRole("link", { name: "See its page" }).click();
@@ -53,4 +54,24 @@ test("a parent sees the dashboard pitch, not the forms", async ({ page }) => {
   await page.goto("/staff");
   await expect(page.getByRole("main").getByRole("button", { name: "Switch to theater staff" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create show" })).toHaveCount(0);
+});
+
+test("a dashboard left open after switching to a parent can't create shows, and keeps what was typed", async ({ page, context }) => {
+  await page.goto("/staff");
+  await page.getByRole("button", { name: "Try it as theater staff" }).click();
+  await expect(page.getByText("Guest staff", { exact: true })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByRole("button", { name: "Switch to a parent" }).click();
+  await expect(other.getByText("Guest parent", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Title").fill("Annie");
+  await page.getByLabel("Company").fill("Lincoln Players");
+  await page.getByLabel("Venue").fill("Lincoln Gym");
+  await page.getByLabel("Description").fill("Tomorrow.");
+  await page.getByRole("button", { name: "Create show" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Switch to theater staff to create shows." })).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveValue("Annie");
+  await expect(page.getByLabel("Description")).toHaveValue("Tomorrow.");
 });
