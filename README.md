@@ -22,6 +22,16 @@ bun run dev
 
 The rush counts what buyers were told, so it catches a double sale even if the database looks fine.
 
+## Deploy
+
+It is set up for free plans on Vercel (Hobby) and Neon (Free), neither of which needs a card. When a free limit runs out, the site stops working until the limit resets. Nothing is billed.
+
+1. Import the repo into Vercel.
+2. In the project's Storage tab, add a Neon database on the Free plan, in the region closest to the functions (Washington, D.C. by default). This sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
+3. Deploy. Production builds apply migrations over the direct URL before `next build`. Preview builds skip them.
+
+`vercel.json` also lets the rush route see when a visitor leaves, so their rush stops instead of running to its time limit.
+
 ## How it works
 
 - A hold takes every requested seat or none, and runs out on its own. No cleanup job is needed to free a seat.
