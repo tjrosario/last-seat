@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Neutral grays with one indigo accent. Each seat state has its own color, the same in both themes. */
+/* Neutral grays with one indigo accent. Sold and sold-twice seats also differ in lightness, so they stay apart in grayscale. */
 :root {
   --background: oklch(0.985 0.002 270);
   --foreground: oklch(0.21 0.01 270);
@@ -12,11 +12,10 @@
   --primary: oklch(0.51 0.23 277);
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.96 0.006 270);
-  --floor: oklch(0.95 0.006 270);
   --seat-free: oklch(0.86 0.01 270);
   --seat-held: oklch(0.8 0.16 75);
-  --seat-sold: oklch(0.55 0.2 277);
-  --seat-twice: oklch(0.6 0.22 20);
+  --seat-sold: oklch(0.68 0.15 277);
+  --seat-twice: oklch(0.48 0.2 22);
 }
 
 .dark {
@@ -25,14 +24,13 @@
   --card: oklch(0.19 0.01 270);
   --muted-foreground: oklch(0.7 0.015 270);
   --border: oklch(0.29 0.012 270);
-  --primary: oklch(0.62 0.19 277);
+  --primary: oklch(0.54 0.21 277);
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.25 0.012 270);
-  --floor: oklch(0.13 0.008 270);
-  --seat-free: oklch(0.38 0.015 270);
+  --seat-free: oklch(0.5 0.015 270);
   --seat-held: oklch(0.78 0.15 75);
-  --seat-sold: oklch(0.62 0.19 277);
-  --seat-twice: oklch(0.64 0.22 20);
+  --seat-sold: oklch(0.72 0.14 277);
+  --seat-twice: oklch(0.5 0.2 22);
   color-scheme: dark;
 }
 
@@ -49,7 +47,6 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--seat-twice);
-  --color-floor: var(--floor);
   --font-sans: var(--font-geist);
 }
 

@@ -4,10 +4,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export default function Home() {
   return (
     <main className="mx-auto max-w-5xl px-5 py-6 sm:py-8">
-      <nav className="mb-10 flex items-center justify-between">
+      <div className="mb-10 flex items-center justify-between">
         <p className="font-semibold tracking-tight">Last Seat</p>
         <ThemeToggle />
-      </nav>
+      </div>
       <header className="max-w-3xl">
         <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">200 parents want 40 seats.</h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">

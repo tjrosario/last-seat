@@ -1,19 +1,30 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 
-/** Runs before the first paint, so a saved or system dark theme never flashes light. */
-export const themeScript = `try{const t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch{}`;
+// The `dark` class on <html> is the source of truth; this re-renders whenever it changes.
+const watch = (changed: () => void) => {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
+};
+const isDark = () => document.documentElement.classList.contains("dark");
 
-/** Flips the theme and remembers it. The icon follows the `dark` class, so there is no state to sync. */
+/** Flips the theme and remembers it where storage is allowed. */
 export function ThemeToggle() {
+  const dark = useSyncExternalStore(watch, isDark, () => false);
   const flip = () => {
-    const dark = document.documentElement.classList.toggle("dark");
-    localStorage.setItem("theme", dark ? "dark" : "light");
+    const next = document.documentElement.classList.toggle("dark");
+    try {
+      localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {
+      // Storage is blocked, so the choice lasts until reload.
+    }
   };
   return (
-    <Button variant="ghost" size="icon" aria-label="Toggle dark theme" onClick={flip}>
+    <Button variant="ghost" size="icon" aria-label="Dark theme" aria-pressed={dark} onClick={flip}>
       <Sun className="hidden dark:block" />
       <Moon className="dark:hidden" />
     </Button>

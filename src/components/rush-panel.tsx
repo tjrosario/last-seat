@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DEMO_SEATS, seatLabels } from "@/booking/labels.ts";
+import { SeatDonut } from "@/components/seat-donut";
 import { SeatMap } from "@/components/seat-map";
 import { Button } from "@/components/ui/button";
 import { Busy, readRush } from "@/lib/read-rush";
@@ -57,29 +58,34 @@ export function RushPanel() {
   ] as const;
 
   return (
-    <section aria-label="Ticket rush" className="mt-10 grid gap-8 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-8 lg:grid-cols-[1.7fr_1fr]">
-      <SeatMap seats={view.seats} />
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <Button size="lg" aria-disabled={running} onClick={() => send("safe")}>
-            Send 200 buyers
-          </Button>
-          <Button size="lg" variant="outline" aria-disabled={running} onClick={() => send("broken")}>
-            Try it with the usual bug
-          </Button>
+    <section aria-label="Ticket rush" className="mt-10 flex flex-col gap-10 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-10">
+      <div className="mx-auto w-full">
+        <SeatMap seats={view.seats} />
+      </div>
+      <div className="grid items-center gap-8 border-t border-border pt-8 lg:grid-cols-[1fr_auto_1.1fr] lg:gap-10">
+        <div className="flex flex-col gap-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <Button size="lg" aria-disabled={running} onClick={() => send("safe")}>
+              Send 200 buyers
+            </Button>
+            <Button size="lg" variant="outline" aria-disabled={running} onClick={() => send("broken")}>
+              Try it with the usual bug
+            </Button>
+          </div>
+          <p role="status" className="min-h-14 text-lg leading-snug font-semibold">
+            {status === "idle" && "The box office is about to open."}
+            {running && (mode === "safe" ? "Selling with Last Seat…" : "Selling with check, then book…")}
+            {status === "done" && verdict(mode, view)}
+            {status === "failed" && "The rush stopped early. Please try again."}
+            {status === "busy" && "The box office is busy with other visitors. Try again in a moment."}
+          </p>
         </div>
-        <p role="status" className="min-h-14 text-lg leading-snug font-semibold">
-          {status === "idle" && "The box office is about to open."}
-          {running && (mode === "safe" ? "Selling with Last Seat…" : "Selling with check, then book…")}
-          {status === "done" && verdict(mode, view)}
-          {status === "failed" && "The rush stopped early. Please try again."}
-          {status === "busy" && "The box office is busy with other visitors. Try again in a moment."}
-        </p>
-        <dl className="border-t border-border">
+        <SeatDonut seats={view.seats} />
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border">
           {counts.map(([name, value]) => (
-            <div key={name} className="flex items-baseline justify-between border-b border-border py-2">
-              <dt className="text-muted-foreground">{name}</dt>
-              <dd className="text-xl font-bold tabular-nums">{value}</dd>
+            <div key={name} className="flex flex-col gap-1 bg-card p-4">
+              <dt className="text-sm text-muted-foreground">{name}</dt>
+              <dd className="text-2xl font-bold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>

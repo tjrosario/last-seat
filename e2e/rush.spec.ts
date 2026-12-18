@@ -47,6 +47,16 @@ test("a visitor turned away while it's busy is told so and can try again", async
   await expect(page.getByRole("button", { name: "Send 200 buyers" })).toBeEnabled();
 });
 
+test("the theme toggle switches to dark and remembers it", async ({ page }) => {
+  const toggle = page.getByRole("button", { name: "Dark theme" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the API refuses an unknown mode", async ({ request }) => {
   expect((await request.post("/api/rush?mode=nope")).status()).toBe(400);
 });
