@@ -55,6 +55,7 @@ function RowLetters({ rows }: { rows: string[] }) {
 }
 
 type Pointed = { label: string; x: number; y: number };
+const CARD_HALF = 88;
 
 /** The house seen from the back: a center block and two angled wings facing the stage. */
 export function SeatMap({ seats }: { seats: Seat[] }) {
@@ -71,7 +72,9 @@ export function SeatMap({ seats }: { seats: Seat[] }) {
     if (!target) return setPointed(null);
     const box = event.currentTarget.getBoundingClientRect();
     const chair = target.getBoundingClientRect();
-    setPointed({ label: target.dataset.label!, x: chair.left + chair.width / 2 - box.left, y: chair.top - box.top });
+    // Kept inside the house, so the card for an outer wing seat stays on screen.
+    const x = Math.min(Math.max(chair.left + chair.width / 2 - box.left, CARD_HALF), box.width - CARD_HALF);
+    setPointed({ label: target.dataset.label!, x, y: chair.top - box.top });
   };
 
   return (
@@ -93,14 +96,14 @@ export function SeatMap({ seats }: { seats: Seat[] }) {
         </ul>
       </div>
 
-      <svg viewBox="0 0 400 70" aria-hidden className="mx-auto mt-6 w-3/4 overflow-visible text-border">
+      <svg viewBox="0 0 400 70" aria-hidden className="mx-auto mt-6 w-3/4 overflow-visible text-muted-foreground/40">
         <path d="M8 0 V14 L120 62 H280 L392 14 V0" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
-        <text x="200" y="42" textAnchor="middle" className="fill-muted-foreground/40 text-[26px] font-bold tracking-[0.3em]">
+        <text x="200" y="42" textAnchor="middle" className="fill-muted-foreground text-[22px] font-bold tracking-[0.3em]">
           STAGE
         </text>
       </svg>
 
-      <div className="house relative mt-6" onPointerOver={point} onPointerDown={point} onPointerLeave={() => setPointed(null)}>
+      <div className="house relative mt-6" onPointerOver={point} onPointerDown={point} onPointerLeave={(event) => event.pointerType === "mouse" && setPointed(null)}>
         <div
           role="img"
           aria-label={`Seat map: ${LEGEND.map(([kind, name]) => `${total(kind)} ${name.toLowerCase()}`).join(", ")}`}

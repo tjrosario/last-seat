@@ -65,10 +65,10 @@ export function RushPanel() {
       <div className="grid items-center gap-8 border-t border-border pt-8 lg:grid-cols-[1fr_auto_1.1fr] lg:gap-10">
         <div className="flex flex-col gap-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <Button size="lg" aria-disabled={running} onClick={() => send("safe")}>
+            <Button size="lg" className="h-auto min-h-12 whitespace-normal" aria-disabled={running} onClick={() => send("safe")}>
               Send 200 buyers
             </Button>
-            <Button size="lg" variant="outline" aria-disabled={running} onClick={() => send("broken")}>
+            <Button size="lg" variant="outline" className="h-auto min-h-12 whitespace-normal" aria-disabled={running} onClick={() => send("broken")}>
               Try it with the usual bug
             </Button>
           </div>

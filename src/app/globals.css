@@ -12,7 +12,7 @@
   --primary: oklch(0.51 0.23 277);
   --primary-foreground: oklch(0.99 0 0);
   --accent: oklch(0.96 0.006 270);
-  --seat-free: oklch(0.86 0.01 270);
+  --seat-free: oklch(0.8 0.012 270);
   --seat-held: oklch(0.8 0.16 75);
   --seat-sold: oklch(0.68 0.15 277);
   --seat-twice: oklch(0.48 0.2 22);
@@ -94,6 +94,13 @@ body {
 }
 .chair-arm:last-of-type {
   right: 0;
+}
+/* Crosshatched cushions mark seats sold more than once, so they read without color or the count. */
+.chair[data-look="twice"] .chair-cushion {
+  background:
+    repeating-linear-gradient(45deg, color-mix(in oklch, white 45%, transparent) 0 1.5px, transparent 1.5px 5px),
+    repeating-linear-gradient(-45deg, color-mix(in oklch, white 45%, transparent) 0 1.5px, transparent 1.5px 5px),
+    linear-gradient(to bottom, var(--lit), var(--shade));
 }
 .chair[data-look="held"] .chair-back {
   background:

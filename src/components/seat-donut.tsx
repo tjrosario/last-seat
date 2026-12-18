@@ -1,3 +1,5 @@
+"use client";
+
 import { LEGEND, look, type Seat } from "@/components/seat-map";
 
 const RADIUS = 42;
