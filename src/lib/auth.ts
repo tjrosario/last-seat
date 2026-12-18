@@ -22,6 +22,9 @@ function create() {
   });
 }
 
-// Created on first use, so builds and preview deploys without a database never connect.
+/** False on a Vercel deploy without a database or secret, like a preview, where the site runs signed out. */
+export const authReady = () => !process.env.VERCEL || Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
+
+// Created on first use, so builds never connect.
 const shared = globalThis as { lastSeatAuth?: ReturnType<typeof create> };
 export const getAuth = () => (shared.lastSeatAuth ??= create());

@@ -17,9 +17,13 @@ test("a visitor can try it as staff, switch to a parent, and sign out", async ({
   await expect(page.getByRole("button", { name: "A parent" })).toBeVisible();
 });
 
-test("the role can't be chosen by posting a made-up one", async ({ page, request }) => {
+test("a guest can't make themselves staff through the auth API", async ({ page, baseURL }) => {
   await page.goto("/");
-  const response = await request.post("/api/auth/sign-in/anonymous", { data: { role: "staff" } });
-  expect(response.ok()).toBe(true);
-  expect((await response.json()).user.role).toBe("parent");
+  await page.getByRole("button", { name: "A parent" }).click();
+  await expect(page.getByText("Guest parent")).toBeVisible();
+
+  const response = await page.request.post("/api/auth/update-user", { data: { role: "staff" }, headers: { origin: baseURL! } });
+  expect(response.status()).toBe(400);
+  await page.reload();
+  await expect(page.getByText("Guest parent")).toBeVisible();
 });

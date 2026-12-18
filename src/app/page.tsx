@@ -1,6 +1,7 @@
 import { AccountMenu } from "@/components/account-menu";
 import { RushPanel } from "@/components/rush-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { authReady } from "@/lib/auth";
 import { getViewer } from "@/lib/viewer";
 
 export default async function Home() {
@@ -10,7 +11,7 @@ export default async function Home() {
       <div className="mb-10 flex items-center justify-between">
         <p className="font-semibold tracking-tight">Last Seat</p>
         <div className="flex items-center gap-2">
-          <AccountMenu viewer={viewer} />
+          {authReady() && <AccountMenu viewer={viewer} />}
           <ThemeToggle />
         </div>
       </div>

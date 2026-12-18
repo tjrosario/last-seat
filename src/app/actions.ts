@@ -15,7 +15,7 @@ export async function tryAs(formData: FormData) {
   const userId = current?.user.isAnonymous ? current.user.id : (await auth.api.signInAnonymous({ headers: await headers() }))!.user.id;
   const db = database();
   await assignRole(db, userId, role);
-  await sweepGuests(db);
+  await sweepGuests(db, { keep: userId });
   redirect("/");
 }
 
