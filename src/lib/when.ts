@@ -31,3 +31,14 @@ const TIME = new Intl.DateTimeFormat("en-US", { timeZone: VENUE_TIME_ZONE, hour:
 /** "Fri, Jan 9" and "7:00 PM", in the venue's time zone. */
 export const formatDay = (instant: Date) => DAY.format(instant);
 export const formatTime = (instant: Date) => TIME.format(instant);
+
+/** A `datetime-local` value like "2027-01-08T19:00", read as venue time. Null when it isn't one. */
+export function fromVenueInput(value: string) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!parts) return null;
+  const [year, month, day, hour, minute] = parts.slice(1).map(Number) as [number, number, number, number, number];
+  const instant = atVenue(year, month, day, hour, minute);
+  // Rejects dates that don't exist, like Feb 30, which Date.UTC would quietly roll over.
+  const back = venueDate(instant);
+  return back.year === year && back.month === month && back.day === day ? instant : null;
+}

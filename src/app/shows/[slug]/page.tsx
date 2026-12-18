@@ -5,12 +5,13 @@ import { cache } from "react";
 import { getShow } from "@/booking/shows.ts";
 import { Button } from "@/components/ui/button";
 import { scheduledDatabase } from "@/lib/schedule";
+import { getViewer } from "@/lib/viewer";
 import { formatDay, formatTime } from "@/lib/when";
 
 /** Null when there is no such show, or no database to look in. */
 const findShow = cache(async (slug: string) => {
   const db = await scheduledDatabase();
-  return db ? getShow(db, slug) : null;
+  return db ? getShow(db, slug, { viewerId: (await getViewer())?.id }) : null;
 });
 
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {

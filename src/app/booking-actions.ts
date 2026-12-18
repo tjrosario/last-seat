@@ -25,7 +25,7 @@ export async function holdSeats(performanceId: string, labels: string[]): Promis
   const input = holdInput.safeParse({ performanceId, labels });
   if (!input.success) return "invalid";
   const db = database();
-  if (!(await getPerformance(db, input.data.performanceId))) return "gone";
+  if (!(await getPerformance(db, input.data.performanceId, { viewerId: viewer.id }))) return "gone";
   const held = await hold(db, { ...input.data, buyerId: viewer.id, holdMs: HOLD_MINUTES * 60_000 });
   if (!held.ok) return held.reason === "taken" || held.reason === "limit" || held.reason === "unknown-seat" ? held.reason : "invalid";
   redirect(`/checkout/${held.reservationId}`);

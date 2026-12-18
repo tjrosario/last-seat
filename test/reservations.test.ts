@@ -35,7 +35,7 @@ const buyer = () => randomUUID();
 
 test("a performance is only found while it's still to come, and never for a demo rush", async () => {
   expect((await getPerformance(db, performanceId))?.show.title).toBe("Test Show");
-  expect(await getPerformance(db, performanceId, new Date(LATER.getTime() + 1))).toBeNull();
+  expect(await getPerformance(db, performanceId, { now: new Date(LATER.getTime() + 1) })).toBeNull();
   const rush = await createPerformance(db, "Rush", seatLabels(2));
   expect(await getPerformance(db, rush)).toBeNull();
   await deletePerformance(db, rush);
