@@ -8,3 +8,5 @@ next-env.d.ts
 test-results/
 playwright-report/
 .vercel
+# Written by `next dev` on every run.
+AGENTS.md
