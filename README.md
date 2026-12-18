@@ -6,8 +6,6 @@ The page sends 200 simulated buyers after 40 seats and shows the live seat map. 
 
 ![A seat map with several seats marked as sold more than once](docs/usual-bug.png)
 
-It runs locally for now. There is no hosted version yet.
-
 ## Run it
 
 Needs Node 24 or later, [Bun](https://bun.sh) and Docker.
@@ -26,9 +24,11 @@ The rush counts what buyers were told, so it catches a double sale even if the d
 
 It is set up for free plans on Vercel (Hobby) and Neon (Free), neither of which needs a card. When a free limit runs out, the site stops working until the limit resets. Nothing is billed.
 
-1. Import the repo into Vercel.
-2. In the project's Storage tab, add a Neon database on the Free plan, in the region closest to the functions (Washington, D.C. by default). This sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
-3. Deploy. Production builds apply migrations over the direct URL before `next build`. Preview builds skip them.
+1. Import the repo into Vercel. The first deploy fails with "DATABASE_URL is not set" until the database is added.
+2. In the project's Storage tab, add a Neon database on the Free plan, in the region closest to the functions (Washington, D.C. by default). Connect it to Production only, so local dev and tests can never reach it. This sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
+3. Redeploy. Production builds apply migrations over the direct URL before `next build`.
+
+Preview deployments have no database, so they skip migrations and the rush fails on them.
 
 `vercel.json` also lets the rush route see when a visitor leaves, so their rush stops instead of running to its time limit.
 
