@@ -17,7 +17,7 @@ test("a visitor finds a show from the home page and sees its upcoming performanc
 test("switching role on a show page stays on that page", async ({ page }) => {
   await page.goto("/shows/the-lantern-keeper");
   await page.getByRole("button", { name: "Theater staff" }).click();
-  await expect(page.getByText("Guest staff")).toBeVisible();
+  await expect(page.getByText("Guest staff", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/shows\/the-lantern-keeper$/);
 });
 

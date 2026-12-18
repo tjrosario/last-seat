@@ -16,6 +16,7 @@
   --seat-held: oklch(0.8 0.16 75);
   --seat-sold: oklch(0.68 0.15 277);
   --seat-twice: oklch(0.48 0.2 22);
+  --seat-picked: oklch(0.55 0.13 165);
 }
 
 .dark {
@@ -31,6 +32,7 @@
   --seat-held: oklch(0.78 0.15 75);
   --seat-sold: oklch(0.72 0.14 277);
   --seat-twice: oklch(0.5 0.2 22);
+  --seat-picked: oklch(0.68 0.14 165);
   color-scheme: dark;
 }
 

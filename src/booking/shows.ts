@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { atVenue, venueDate } from "../lib/when.ts";
 import type { Db } from "./db.ts";
 import { DEMO_SEATS, seatLabels } from "./labels.ts";
@@ -38,6 +38,14 @@ const WEEKEND = [
   { day: 1, hour: 19 },
 ];
 
+/** School shows go dark on these dates (month-day), so a weekend touching one is skipped. */
+const DARK_DATES = new Set(["12-24", "12-25", "12-26", "12-31", "01-01"]);
+const dark = (times: Date[]) =>
+  times.some((time) => {
+    const { month, day } = venueDate(time);
+    return DARK_DATES.has(`${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  });
+
 /** The next Friday after an instant's venue date, never the same day, so a top-up never lands on a weekend already underway. */
 function fridayAfter(instant: Date) {
   const { year, month, day, weekday } = venueDate(instant);
@@ -68,6 +76,7 @@ export async function ensureSchedule(db: Db, now = new Date()) {
       const friday = fridayAfter(now);
       friday.setUTCDate(friday.getUTCDate() + week * 7);
       const times = WEEKEND.map(({ day, hour }) => atVenue(friday.getUTCFullYear(), friday.getUTCMonth() + 1, friday.getUTCDate() + day, hour));
+      if (dark(times)) continue;
       for (const created of await schedulePerformances(db, { title, showId: id }, times, seatLabels(DEMO_SEATS))) {
         // A failed presell leaves the performance with more seats free; the page still renders.
         await presell(db, created, 0.25 + Math.random() * 0.4).catch((error: unknown) => console.error("presell failed", error));
@@ -76,22 +85,30 @@ export async function ensureSchedule(db: Db, now = new Date()) {
   }
 }
 
-const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
+/** Seeded shows are public; a guest's own shows are only visible to that guest. */
+export const visibleTo = (viewerId?: string) => or(isNull(show.createdBy), viewerId ? eq(show.createdBy, viewerId) : undefined);
 
-/** Every show with performances still to come, soonest first. */
-export async function listShows(db: Db, now = new Date()) {
+/** When "upcoming" starts, and who is looking. */
+export type Lookup = { now?: Date; viewerId?: string };
+
+/** Seats free right now, counted over joined seat rows. */
+export const seatsLeft = sql<number>`count(*) filter (where ${available})`.mapWith(Number);
+
+/** Every show the viewer can see with performances still to come, soonest first. */
+export async function listShows(db: Db, { now = new Date(), viewerId }: Lookup = {}) {
   return db
     .select({ slug: show.slug, title: show.title, company: show.company, venue: show.venue, next: sql<Date>`min(${performance.startsAt})`.mapWith((v) => new Date(v)), performances: sql<number>`count(distinct ${performance.id})`.mapWith(Number), seatsLeft })
     .from(show)
     .innerJoin(performance, and(eq(performance.showId, show.id), gt(performance.startsAt, now)))
     .innerJoin(seat, eq(seat.performanceId, performance.id))
+    .where(visibleTo(viewerId))
     .groupBy(show.id)
     .orderBy(sql`min(${performance.startsAt})`);
 }
 
-/** A show and its upcoming performances, with seats left in each. Null when there's no such show. */
-export async function getShow(db: Db, slug: string, now = new Date()) {
-  const [found] = await db.select().from(show).where(eq(show.slug, slug));
+/** A show and its upcoming performances, with seats left in each. Null when there's no such show or the viewer can't see it. */
+export async function getShow(db: Db, slug: string, { now = new Date(), viewerId }: Lookup = {}) {
+  const [found] = await db.select().from(show).where(and(eq(show.slug, slug), visibleTo(viewerId)));
   if (!found) return null;
   const performances = await db
     .select({ id: performance.id, startsAt: performance.startsAt, seats: count(), seatsLeft })

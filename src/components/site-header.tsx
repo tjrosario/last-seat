@@ -16,6 +16,16 @@ export async function SiteHeader() {
         <Link href="/shows" className="text-sm text-muted-foreground hover:text-foreground">
           Shows
         </Link>
+        {viewer ? (
+          <Link href="/tickets" className="text-sm text-muted-foreground hover:text-foreground">
+            My tickets
+          </Link>
+        ) : null}
+        {viewer?.role === "staff" ? (
+          <Link href="/staff" className="text-sm text-muted-foreground hover:text-foreground">
+            Dashboard
+          </Link>
+        ) : null}
       </nav>
       <div className="flex items-center gap-2">
         {authReady() && <AccountMenu viewer={viewer} />}
