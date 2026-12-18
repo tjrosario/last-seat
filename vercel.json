@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "bun run db:migrate && bun run build",
+  "functions": {
+    "src/app/api/rush/route.ts": {
+      "supportsCancellation": true
+    }
+  }
+}
