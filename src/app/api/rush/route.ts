@@ -1,8 +1,8 @@
 import { after } from "next/server";
-import { connect } from "@/booking/db.ts";
 import { openDemo, runDemo } from "@/booking/demo.ts";
 import { naive } from "@/booking/naive.ts";
 import { checkout, hold } from "@/booking/seats.ts";
+import { database } from "@/lib/database";
 import { bookingMode } from "@/lib/snapshot";
 
 export const maxDuration = 60;
@@ -10,9 +10,6 @@ export const maxDuration = 60;
 // Leaves time to clean up before maxDuration.
 const LIMIT_MS = 45_000;
 
-// Kept across hot reloads, which would otherwise open a new pool each time.
-const shared = globalThis as { rushDb?: ReturnType<typeof connect> };
-const database = () => (shared.rushDb ??= connect(20)).db;
 
 /** Runs a rush and streams the real seat map, one JSON object per line. */
 export async function POST(request: Request) {
